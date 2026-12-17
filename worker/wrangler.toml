@@ -1,0 +1,21 @@
+# Server perantara (SPEC bagian 16.3). Secret TURN disimpan lewat `wrangler secret put`,
+# tidak pernah ditulis di file ini.
+name = "ose-booth-turn-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Origin yang boleh membuka koneksi. localhost hanya untuk development.
+ALLOWED_ORIGINS = "https://ose.github.io,http://localhost:5173,http://localhost:4173"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[observability.logs]
+enabled = true
+invocation_logs = true

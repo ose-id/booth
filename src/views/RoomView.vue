@@ -20,9 +20,12 @@ import { isInviteAvailable } from '@/collab/signal'
 import { useCamera } from '@/composables/useCamera'
 import { usePhotos } from '@/composables/usePhotos'
 import { useDesign } from '@/composables/useDesign'
+import { useCollab } from '@/composables/useCollab'
 import type { LayoutId } from '@/data/layouts'
 import { STEP_LABELS, stepNeedsCamera, type RoomStep } from '@/data/steps'
 import { buildInviteLink } from '@/lib/invite'
+import { AppError } from '@/lib/errors'
+import { notify, notifyError } from '@/lib/notices'
 
 // App.vue memberi key per alamat, jadi setiap ruangan mendapat komponen baru.
 const route = useRoute()
@@ -52,6 +55,17 @@ const { layoutId, layout, shots, total, complete, hasShots } = photos
 
 // Desain (tema, filter, stiker, teks) ada di dokumen Yjs. Dibuat sekali per ruangan.
 const design = useDesign()
+
+// Sambungan ke teman. Hanya aktif kalau alamat server perantara sudah diatur.
+const collab = valid ? useCollab({ doc: design.design.doc, kode, kunci, role }) : null
+if (collab) {
+  watch(collab.status, (next, previous) => {
+    if (next === 'linked' && previous !== 'linked')
+      notify({ tone: 'success', text: 'Teman sudah terhubung' })
+    if (next === 'failed') notifyError(new AppError('peer-connect-failed'))
+    if (next === 'offline' && collab.error.value) notifyError(collab.error.value)
+  })
+}
 
 // Null kalau sedang mengambil foto baru, angka kalau mengambil ulang satu foto.
 const retakeIndex = ref<number | null>(null)
