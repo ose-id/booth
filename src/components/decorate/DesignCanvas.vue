@@ -308,6 +308,39 @@ function cancelEditor(): void {
   editor.value = null
 }
 
+/**
+ * Hasil gabungan dalam ukuran penuh layout (SPEC bagian 10). Transformer tidak ikut.
+ * Kanvas di layar diperkecil, jadi pixelRatio dibalik skalanya untuk kembali ke 1200 px lebar.
+ */
+async function exportBlob(quality = 0.92): Promise<Blob> {
+  if (!stage || !ui) throw new Error('Kanvas belum siap')
+  const wasVisible = ui.visible()
+  ui.visible(false)
+  transformer?.nodes([])
+  try {
+    await nextTick()
+    const canvas = stage.toCanvas({
+      x: 0,
+      y: 0,
+      width: stage.width(),
+      height: stage.height(),
+      pixelRatio: 1 / scale,
+    })
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Ekspor gambar gagal'))),
+        'image/jpeg',
+        quality,
+      )
+    })
+  } finally {
+    ui.visible(wasVisible)
+    attachSelection()
+  }
+}
+
+defineExpose({ exportBlob })
+
 onMounted(() => {
   if (!root.value || !stageHost.value) return
   stage = new Konva.Stage({ container: stageHost.value, width: 1, height: 1 })

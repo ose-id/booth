@@ -34,6 +34,13 @@ export function usePhotos() {
     return true
   }
 
+  /** Mulai dari awal: layout dan semua foto dihapus. */
+  function reset(): void {
+    revoke(shots.value)
+    layoutId.value = null
+    shots.value = []
+  }
+
   function setShot(index: number, blob: Blob): void {
     const current = shots.value
     if (index < 0 || index >= current.length) {
@@ -59,6 +66,7 @@ export function usePhotos() {
     hasShots,
     chooseLayout,
     setShot,
+    reset,
   }
 }
 

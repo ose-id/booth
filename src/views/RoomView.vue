@@ -13,6 +13,7 @@ import SessionStep from '@/components/room/SessionStep.vue'
 import ReviewStep from '@/components/room/ReviewStep.vue'
 import StepPlaceholder from '@/components/room/StepPlaceholder.vue'
 import DecorateStep from '@/components/room/DecorateStep.vue'
+import DownloadStep from '@/components/room/DownloadStep.vue'
 import { isRoomCode, isRoomKey } from '@/collab/ids'
 import { clearHostToken, createSession, getHostToken } from '@/collab/session'
 import { isInviteAvailable } from '@/collab/signal'
@@ -54,6 +55,14 @@ const design = useDesign()
 
 // Null kalau sedang mengambil foto baru, angka kalau mengambil ulang satu foto.
 const retakeIndex = ref<number | null>(null)
+
+/** Mulai lagi: foto dan desain dihapus, lalu kembali ke Pilih Layout di perangkat ini. */
+function restart(): void {
+  design.reset()
+  photos.reset()
+  retakeIndex.value = null
+  step.value = 'layout'
+}
 const sessionIndex = computed(() => retakeIndex.value ?? photos.nextIndex.value)
 
 function chooseLayout(id: LayoutId) {
@@ -161,6 +170,15 @@ watch(step, (next) => {
             :design="design"
             @back="step = 'review'"
             @next="step = 'download'"
+          />
+
+          <DownloadStep
+            v-else-if="step === 'download' && layout && complete"
+            :layout="layout"
+            :shots="shots"
+            :design="design"
+            @back="step = 'decorate'"
+            @restart="restart"
           />
 
           <StepPlaceholder

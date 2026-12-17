@@ -209,6 +209,14 @@ export function setFrame(design: DesignDoc, dataUrl: string | null): void {
   design.doc.transact(() => design.meta.set('frame', dataUrl), LOCAL_ORIGIN)
 }
 
+/** Mengosongkan desain: semua elemen dan pengaturan kembali ke awal. Satu transaksi. */
+export function clearDesign(design: DesignDoc): void {
+  design.doc.transact(() => {
+    for (const id of Array.from(design.elements.keys())) design.elements.delete(id)
+    for (const key of ['theme', 'filter', 'background', 'frame', 'nextZ']) design.meta.delete(key)
+  }, LOCAL_ORIGIN)
+}
+
 export function readBackground(meta: Y.Map<unknown>): string | null {
   const value = meta.get('background')
   return typeof value === 'string' ? value : null

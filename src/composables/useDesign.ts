@@ -2,6 +2,7 @@ import { onScopeDispose, shallowRef } from 'vue'
 import * as Y from 'yjs'
 import {
   addElement,
+  clearDesign,
   createDesignDoc,
   duplicateElement,
   LOCAL_ORIGIN,
@@ -69,6 +70,13 @@ export function useDesign() {
     undoManager.undo()
   }
 
+  /** Mulai dari awal. Riwayat undo ikut dihapus karena desain lama sudah tidak ada. */
+  function reset(): void {
+    clearDesign(design)
+    undoManager.clear()
+    refreshStacks()
+  }
+
   function redo(): void {
     undoManager.redo()
   }
@@ -99,6 +107,7 @@ export function useDesign() {
     removeElement: (id: string) => removeElement(design, id),
     undo,
     redo,
+    reset,
   }
 }
 

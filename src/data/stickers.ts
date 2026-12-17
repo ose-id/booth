@@ -18,6 +18,12 @@ export const STICKER_IDS = [
   'rainbow',
   'arrow',
   'hat',
+  'glasses',
+  'mustache',
+  'flower',
+  'mushroom',
+  'zigzag',
+  'moon',
 ] as const
 
 export type StickerId = (typeof STICKER_IDS)[number]
@@ -82,6 +88,42 @@ export const STICKERS: StickerDef[] = [
     fill: '#c9bffa',
   },
   { id: 'hat', name: 'Topi Pesta', path: 'M50 8 L86 88 L14 88 Z', fill: '#ffd88a' },
+  {
+    id: 'glasses',
+    name: 'Kacamata',
+    path: 'M8 36 h34 v26 a13 13 0 0 1 -34 0 Z M58 36 h34 v26 a13 13 0 0 1 -34 0 Z M40 42 h20 v7 h-20 Z',
+    fill: '#cfe8ff',
+  },
+  {
+    id: 'mustache',
+    name: 'Kumis',
+    path: 'M50 40 C40 25 15 28 8 46 C25 40 36 48 50 56 C64 48 75 40 92 46 C85 28 60 25 50 40 Z',
+    fill: '#3b2f2f',
+  },
+  {
+    id: 'flower',
+    name: 'Bunga',
+    path: 'M34 26 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 Z M56 42 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 Z M48 70 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 Z M20 70 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 Z M12 42 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 Z M36 48 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z',
+    fill: '#ffc2d1',
+  },
+  {
+    id: 'mushroom',
+    name: 'Jamur',
+    path: 'M12 54 C12 18 88 18 88 54 Z M40 54 h20 v30 h-20 Z',
+    fill: '#ff8fa3',
+  },
+  {
+    id: 'zigzag',
+    name: 'Coretan',
+    path: 'M8 60 L24 36 L40 60 L56 36 L72 60 L88 36 L92 40 L76 66 L60 42 L44 66 L28 42 L12 66 Z',
+    fill: '#ffe066',
+  },
+  {
+    id: 'moon',
+    name: 'Bulan',
+    path: 'M60 10 A40 40 0 1 0 90 70 A32 32 0 1 1 60 10 Z',
+    fill: '#fff3b0',
+  },
 ]
 
 export function stickerById(id: StickerId): StickerDef {

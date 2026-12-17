@@ -8,13 +8,14 @@ import { SPARKLE_PATH } from '@/data/shapes'
 import { formatSampleDate } from '@/components/landing/sampleDate'
 
 const today = formatSampleDate(new Date())
+const logoUrl = `${import.meta.env.BASE_URL}logo.png`
 </script>
 
 <template>
   <div class="relative h-[630px] w-[1200px] overflow-hidden bg-white">
     <div class="absolute top-0 left-0 flex h-full w-[660px] flex-col justify-center pl-20">
       <div class="flex items-center gap-4">
-        <img :src="`${import.meta.env.BASE_URL}logo.png`" alt="" class="size-[88px] rounded-full" />
+        <img :src="logoUrl" alt="" class="size-[88px] rounded-full" />
         <span class="text-4xl font-semibold tracking-tight text-ink">Booth</span>
       </div>
       <h1 class="mt-12 text-[66px] leading-[1.08] font-semibold tracking-tight text-ink">
