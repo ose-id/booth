@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+/* Token warna dan font Booth (docs/SPEC.md bagian 11). */
+@theme {
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+
+  --color-surface: #f7f6fb;
+  --color-line: #e7e5f0;
+  --color-ink: #1e1b2e;
+  --color-ink-soft: #6b6880;
+  --color-accent: #6d5bd0;
+  --color-accent-hover: #5b49bd;
+  --color-accent-soft: #efebff;
+  --color-accent-line: #c9bffa;
+  --color-danger: #dc2626;
+}
+
+@layer base {
+  html {
+    background-color: #ffffff;
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

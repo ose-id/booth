@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { ShieldCheck, WifiOff } from '@lucide/vue'
+import CameraStage from './CameraStage.vue'
+import { ERROR_CATALOG } from '@/lib/errors'
+import type { CameraController } from '@/composables/useCamera'
+
+defineProps<{
+  camera: CameraController
+  inviteAvailable: boolean
+}>()
+
+defineEmits<{ join: []; solo: [] }>()
+</script>
+
+<template>
+  <div
+    class="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-2 pb-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-x-10"
+  >
+    <div class="lg:col-start-2 lg:row-start-1">
+      <p class="text-sm font-semibold text-accent">Undangan</p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+        Kamu diundang ke Booth
+      </h1>
+      <p class="mt-2 leading-relaxed text-ink-soft">
+        Temanmu mengajak foto bareng. Cek kamera dan mikrofonmu dulu, lalu tekan Gabung.
+      </p>
+    </div>
+
+    <CameraStage :camera="camera" class="lg:col-start-1 lg:row-span-2 lg:row-start-1" />
+
+    <section
+      class="self-start rounded-3xl bg-white p-6 ring-1 ring-line lg:col-start-2 lg:row-start-2"
+    >
+      <template v-if="inviteAvailable">
+        <button
+          type="button"
+          class="w-full rounded-full bg-accent px-6 py-3.5 font-semibold text-white shadow-sm shadow-accent/30 transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-soft disabled:shadow-none"
+          :disabled="camera.status !== 'ready'"
+          @click="$emit('join')"
+        >
+          Gabung
+        </button>
+        <p class="mt-4 flex items-start gap-2 text-sm leading-relaxed text-ink-soft">
+          <ShieldCheck class="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          Pembuat sesi akan melihat kameramu sebelum mengizinkan kamu masuk.
+        </p>
+      </template>
+
+      <template v-else>
+        <p class="flex items-start gap-2 text-sm leading-relaxed text-ink-soft">
+          <WifiOff class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {{ ERROR_CATALOG['signal-unavailable'].message }}
+        </p>
+        <button
+          type="button"
+          disabled
+          class="mt-4 w-full cursor-not-allowed rounded-full bg-line px-6 py-3.5 font-semibold text-ink-soft"
+        >
+          Gabung
+        </button>
+        <button
+          type="button"
+          class="mt-3 w-full rounded-full bg-white px-6 py-3.5 font-semibold text-ink ring-1 ring-line transition hover:ring-accent-line"
+          @click="$emit('solo')"
+        >
+          Foto Sendiri
+        </button>
+      </template>
+    </section>
+  </div>
+</template>
