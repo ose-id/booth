@@ -73,7 +73,9 @@ let controller: AbortController | null = null
 
 // Foto diambil di perangkat yang difoto, jadi kamera hanya wajib siap di sana.
 const canShoot = computed(
-  () => !busy.value && (!isSubject.value || props.camera.status === 'ready'),
+  () =>
+    !busy.value &&
+    (!isSubject.value || (props.camera.status === 'ready' && !props.camera.videoOff)),
 )
 
 // Setiap countdown punya nomor. Yang lama tidak boleh membereskan keadaan yang baru.
@@ -266,6 +268,8 @@ onBeforeUnmount(() => controller?.abort())
         :can-switch="camera.canSwitch"
         :switching="camera.switching || busy"
         @toggle-mute="camera.toggleMute()"
+        @toggle-video="camera.toggleVideo()"
+        :video-off="camera.videoOff"
         @switch-camera="camera.switchCamera()"
       />
     </section>

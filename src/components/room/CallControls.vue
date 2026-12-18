@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Mic, MicOff, SwitchCamera } from '@lucide/vue'
+import { Mic, MicOff, SwitchCamera, Video, VideoOff } from '@lucide/vue'
 
 defineProps<{
   muted: boolean
   hasMic: boolean
   canSwitch: boolean
   switching: boolean
+  videoOff: boolean
 }>()
 
-defineEmits<{ toggleMute: []; switchCamera: [] }>()
+defineEmits<{ toggleMute: []; toggleVideo: []; switchCamera: [] }>()
 </script>
 
 <template>
@@ -31,6 +32,23 @@ defineEmits<{ toggleMute: []; switchCamera: [] }>()
     >
       <MicOff v-if="muted || !hasMic" class="size-5" aria-hidden="true" />
       <Mic v-else class="size-5" aria-hidden="true" />
+    </button>
+
+    <button
+      type="button"
+      class="grid size-12 place-items-center rounded-full shadow-md backdrop-blur transition"
+      :class="
+        videoOff
+          ? 'bg-danger text-white hover:brightness-95'
+          : 'bg-white/90 text-ink hover:bg-white'
+      "
+      :aria-pressed="videoOff"
+      :aria-label="videoOff ? 'Nyalakan kamera' : 'Matikan kamera'"
+      :title="videoOff ? 'Nyalakan kamera' : 'Matikan kamera'"
+      @click="$emit('toggleVideo')"
+    >
+      <VideoOff v-if="videoOff" class="size-5" aria-hidden="true" />
+      <Video v-else class="size-5" aria-hidden="true" />
     </button>
 
     <button

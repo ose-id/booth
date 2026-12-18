@@ -29,6 +29,8 @@ export function useCamera() {
   const error = shallowRef<AppError | null>(null)
   const micError = shallowRef<AppError | null>(null)
   const muted = ref(false)
+  // Kamera dimatikan sementara (layar hitam di teman). Foto tidak bisa diambil saat mati.
+  const videoOff = ref(false)
   const mirrored = ref(true)
   const cameraCount = ref(0)
   const switching = ref(false)
@@ -54,6 +56,7 @@ export function useCamera() {
 
   function useStream(next: MediaStream): void {
     for (const track of next.getAudioTracks()) track.enabled = !muted.value
+    for (const track of next.getVideoTracks()) track.enabled = !videoOff.value
     const video = next.getVideoTracks()[0]
     if (video) {
       // Kamera laptop biasanya tidak melaporkan arahnya, jadi dianggap kamera depan.
@@ -127,6 +130,11 @@ export function useCamera() {
     status.value = 'off'
     error.value = null
     switching.value = false
+  }
+
+  function toggleVideo(): void {
+    videoOff.value = !videoOff.value
+    for (const track of stream.value?.getVideoTracks() ?? []) track.enabled = !videoOff.value
   }
 
   function toggleMute(): void {
@@ -240,6 +248,7 @@ export function useCamera() {
     error,
     micError,
     muted,
+    videoOff,
     mirrored,
     cameraCount,
     switching,
@@ -249,6 +258,7 @@ export function useCamera() {
     start,
     stop,
     toggleMute,
+    toggleVideo,
     retryMic,
     dismissMicError,
     switchCamera,

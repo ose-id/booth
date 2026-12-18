@@ -55,6 +55,8 @@ function onMicAction(action: ErrorAction) {
         :can-switch="camera.canSwitch"
         :switching="camera.switching"
         @toggle-mute="camera.toggleMute()"
+        @toggle-video="camera.toggleVideo()"
+        :video-off="camera.videoOff"
         @switch-camera="camera.switchCamera()"
       />
     </div>
