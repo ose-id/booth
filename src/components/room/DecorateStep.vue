@@ -249,7 +249,7 @@ function onKeydown(event: KeyboardEvent): void {
   <section
     class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pt-2 pb-10 sm:px-8 lg:flex-row lg:gap-10"
   >
-    <div class="flex min-w-0 flex-1 flex-col gap-4">
+    <div class="flex min-w-0 flex-1 flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
       <div>
         <p class="text-sm font-semibold text-accent">Dekorasi</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
@@ -347,7 +347,9 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
     </div>
 
-    <aside class="flex w-full flex-col gap-6 lg:w-80">
+    <aside
+      class="flex w-full flex-col gap-6 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:w-80 lg:self-start lg:overflow-y-auto lg:pr-1"
+    >
       <div>
         <h2 class="text-sm font-semibold text-ink">Tema</h2>
         <div class="mt-3 grid grid-cols-3 gap-2">

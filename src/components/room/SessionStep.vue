@@ -40,6 +40,7 @@ const isSubject = computed(() => props.subject === props.role)
 const split = computed(() => isSubject.value && props.remoteStream !== null)
 
 const preview = useTemplateRef<InstanceType<typeof CameraPreview>>('preview')
+const remoteVideo = useTemplateRef<InstanceType<typeof RemoteVideo>>('remoteVideo')
 
 // Rasio kamera dibaca dari frame yang sebenarnya, supaya panduan crop pas.
 const measuredAspect = shallowRef<number | null>(null)
@@ -121,7 +122,10 @@ async function run(byFriend: boolean): Promise<void> {
     window.setTimeout(() => (flash.value = false), 350)
 
     if (!preview.value) throw new AppError('capture-failed')
-    const blob = await preview.value.capture(ratio.value)
+    // Teman ikut masuk foto. Host selalu di kiri supaya kedua perangkat menghasilkan susunan yang sama.
+    const friendVideo = remoteVideo.value?.element() ?? null
+    const partner = friendVideo ? { element: friendVideo, onLeft: props.role === 'guest' } : null
+    const blob = await preview.value.capture(ratio.value, partner)
     if (signal.aborted) return
     emit('shot', blob)
   } catch (error) {
@@ -263,7 +267,7 @@ onBeforeUnmount(() => controller?.abort())
           </div>
         </div>
 
-        <RemoteVideo v-if="split" fill :stream="remoteStream" />
+        <RemoteVideo v-if="split" ref="remoteVideo" fill :stream="remoteStream" />
       </div>
 
       <!-- Di bawah preview, supaya tidak menutupi bidikan. -->

@@ -17,7 +17,7 @@ defineEmits<{ join: []; solo: [] }>()
 
 <template>
   <div
-    class="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-2 pb-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-x-10"
+    class="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-2 pb-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:min-h-[calc(100dvh-8rem)] lg:grid-rows-[auto_auto] lg:content-center lg:gap-x-10"
   >
     <div class="lg:col-start-2 lg:row-start-1">
       <p class="text-sm font-semibold text-accent">Undangan</p>

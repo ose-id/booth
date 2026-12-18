@@ -172,7 +172,7 @@ Di kedua layar:
 Saat salah satu orang menekan "Ambil Foto":
 1. Countdown **3, 2, 1** tampil bersamaan di kedua layar, masing-masing dengan **bunyi beep** (dibuat dengan Web Audio API, tanpa file audio). Kalau yang menekan adalah teman, muncul keterangan "Dimulai oleh teman".
 2. Selama countdown, tombol "Ambil Foto" dinonaktifkan di kedua layar. Kalau keduanya menekan hampir bersamaan, tekanan yang pertama sampai yang dipakai.
-3. Foto diambil **di perangkat orang yang difoto, dengan resolusi penuh kamera**, disertai efek kilat putih di kedua layar.
+3. Foto diambil **di perangkat orang yang difoto, dengan resolusi penuh kamera**, disertai efek kilat putih di kedua layar. Kalau berdua, foto **menggabungkan kedua kamera berdampingan** dalam satu slot yang sama: host di kiri, teman di kanan, masing-masing setengah lebar slot. Video teman diambil dari yang sudah diterima lewat WebRTC, jadi teman tidak perlu mengirim apa pun. Kalau video teman belum siap saat itu, foto hanya dari kamera yang difoto.
 4. Foto dikirim ke teman, lalu muncul sebagai thumbnail di kedua layar.
 5. Aplikasi menunggu tombol ditekan lagi untuk foto berikutnya.
 

@@ -38,6 +38,9 @@ watch(
 )
 
 const showVideo = computed(() => props.stream !== null && live.value)
+
+/** Elemen video teman, untuk digabung ke foto saat sesi (SPEC bagian 7). */
+defineExpose({ element: () => video.value })
 </script>
 
 <template>
