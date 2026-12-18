@@ -3,10 +3,13 @@ import { ShieldCheck, WifiOff } from '@lucide/vue'
 import CameraStage from './CameraStage.vue'
 import { ERROR_CATALOG } from '@/lib/errors'
 import type { CameraController } from '@/composables/useCamera'
+import type { CollabStatus } from '@/composables/useCollab'
 
 defineProps<{
   camera: CameraController
   inviteAvailable: boolean
+  remoteStream: MediaStream | null
+  joinStatus: CollabStatus
 }>()
 
 defineEmits<{ join: []; solo: [] }>()
@@ -26,13 +29,24 @@ defineEmits<{ join: []; solo: [] }>()
       </p>
     </div>
 
-    <CameraStage :camera="camera" class="lg:col-start-1 lg:row-span-2 lg:row-start-1" />
+    <CameraStage
+      :camera="camera"
+      :remote-stream="remoteStream"
+      class="lg:col-start-1 lg:row-span-2 lg:row-start-1"
+    />
 
     <section
       class="self-start rounded-3xl bg-white p-6 ring-1 ring-line lg:col-start-2 lg:row-start-2"
     >
       <template v-if="inviteAvailable">
+        <p v-if="joinStatus === 'asking'" class="text-center font-medium text-ink">
+          Menunggu izin dari pembuat sesi...
+        </p>
+        <p v-if="joinStatus === 'rejected'" class="mb-4 text-sm leading-relaxed text-ink-soft">
+          {{ ERROR_CATALOG['join-rejected'].message }}
+        </p>
         <button
+          v-if="joinStatus !== 'asking'"
           type="button"
           class="w-full rounded-full bg-accent px-6 py-3.5 font-semibold text-white shadow-sm shadow-accent/30 transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-soft disabled:shadow-none"
           :disabled="camera.status !== 'ready'"

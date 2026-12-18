@@ -2,7 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { logDev } from '@/lib/log'
 
-const props = defineProps<{ stream: MediaStream | null }>()
+const props = defineProps<{ stream: MediaStream | null; fill?: boolean }>()
 
 const video = useTemplateRef<HTMLVideoElement>('video')
 
@@ -42,7 +42,8 @@ const showVideo = computed(() => props.stream !== null && live.value)
 
 <template>
   <div
-    class="relative aspect-[4/3] w-40 overflow-hidden rounded-2xl bg-ink ring-1 ring-white/20 shadow-lg"
+    class="relative aspect-[4/3] overflow-hidden rounded-2xl bg-ink ring-1 ring-white/20 shadow-lg"
+    :class="fill ? 'w-full' : 'w-40'"
   >
     <video
       v-show="showVideo"

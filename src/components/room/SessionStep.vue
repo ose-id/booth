@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } fro
 import { ArrowLeft, Camera, LoaderCircle, X } from '@lucide/vue'
 import CameraPreview from './CameraPreview.vue'
 import CallControls from './CallControls.vue'
+import RemoteVideo from './RemoteVideo.vue'
 import ErrorCard from '@/components/ui/ErrorCard.vue'
 import type { CameraController } from '@/composables/useCamera'
 import type { CountdownSync } from '@/composables/useSharedCountdown'
@@ -35,6 +36,8 @@ const props = defineProps<{
 const emit = defineEmits<{ shot: [blob: Blob]; back: []; cancel: []; swap: [] }>()
 
 const isSubject = computed(() => props.subject === props.role)
+// Saat saya yang difoto, video teman tampil di samping kamera.
+const split = computed(() => isSubject.value && props.remoteStream !== null)
 
 const preview = useTemplateRef<InstanceType<typeof CameraPreview>>('preview')
 
@@ -178,77 +181,21 @@ onBeforeUnmount(() => controller?.abort())
     </div>
 
     <section class="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-      <div
-        v-if="!isSubject"
-        class="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-ink"
-      >
-        <CameraPreview
-          v-if="remoteStream"
-          :stream="remoteStream"
-          :mirrored="false"
-          label="Video teman yang difoto"
-          class="absolute inset-0"
-        />
-        <p v-else class="absolute inset-0 grid place-items-center px-6 text-center text-white/80">
-          Menunggu video teman...
-        </p>
+      <div :class="split ? 'grid gap-3 sm:grid-cols-2' : ''">
         <div
-          v-if="count !== null"
-          class="pointer-events-none absolute inset-0 grid place-items-center"
-          aria-live="assertive"
+          v-if="!isSubject"
+          class="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-ink"
         >
-          <span class="text-8xl font-semibold text-white drop-shadow-lg">{{ count }}</span>
-        </div>
-      </div>
-
-      <div
-        v-else-if="camera.status === 'error' && camera.error"
-        class="grid min-h-72 place-items-center rounded-3xl bg-white px-4 py-8 ring-1 ring-line"
-      >
-        <ErrorCard :error="camera.error" @action="onCameraAction" />
-      </div>
-
-      <div
-        v-else-if="camera.status !== 'ready' || !camera.stream"
-        class="grid aspect-[4/3] place-items-center rounded-3xl bg-ink text-white"
-      >
-        <div class="flex flex-col items-center gap-3 text-center">
-          <LoaderCircle class="size-8 animate-spin text-accent-line" aria-hidden="true" />
-          <p class="font-semibold">Menyalakan kamera...</p>
-        </div>
-      </div>
-
-      <div
-        v-else
-        class="mx-auto overflow-hidden rounded-3xl bg-ink"
-        :style="{
-          aspectRatio: String(aspect),
-          width: `min(100%, calc(68vh * ${aspect}))`,
-        }"
-      >
-        <div class="relative size-full">
           <CameraPreview
-            ref="preview"
-            :stream="camera.stream"
-            :mirrored="camera.mirrored"
-            label="Preview kamera untuk foto"
+            v-if="remoteStream"
+            :stream="remoteStream"
+            :mirrored="false"
+            label="Video teman yang difoto"
             class="absolute inset-0"
-            @aspect="measuredAspect = $event"
           />
-
-          <!-- Area di luar kotak ini digelapkan, jadi yang tersimpan sama dengan yang terlihat. -->
-          <div
-            class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(30,27,46,0.55)]"
-            :style="{ width: `${guide.width}%`, height: `${guide.height}%` }"
-            aria-hidden="true"
-          />
-
-          <div
-            class="pointer-events-none absolute inset-0 bg-white transition-opacity duration-300"
-            :class="flash ? 'opacity-100' : 'opacity-0'"
-            aria-hidden="true"
-          />
-
+          <p v-else class="absolute inset-0 grid place-items-center px-6 text-center text-white/80">
+            Menunggu video teman...
+          </p>
           <div
             v-if="count !== null"
             class="pointer-events-none absolute inset-0 grid place-items-center"
@@ -257,6 +204,66 @@ onBeforeUnmount(() => controller?.abort())
             <span class="text-8xl font-semibold text-white drop-shadow-lg">{{ count }}</span>
           </div>
         </div>
+
+        <div
+          v-else-if="camera.status === 'error' && camera.error"
+          class="grid min-h-72 place-items-center rounded-3xl bg-white px-4 py-8 ring-1 ring-line"
+        >
+          <ErrorCard :error="camera.error" @action="onCameraAction" />
+        </div>
+
+        <div
+          v-else-if="camera.status !== 'ready' || !camera.stream"
+          class="grid aspect-[4/3] place-items-center rounded-3xl bg-ink text-white"
+        >
+          <div class="flex flex-col items-center gap-3 text-center">
+            <LoaderCircle class="size-8 animate-spin text-accent-line" aria-hidden="true" />
+            <p class="font-semibold">Menyalakan kamera...</p>
+          </div>
+        </div>
+
+        <div
+          v-else
+          class="mx-auto overflow-hidden rounded-3xl bg-ink"
+          :style="{
+            aspectRatio: String(aspect),
+            width: `min(100%, calc(68vh * ${aspect}))`,
+          }"
+        >
+          <div class="relative size-full">
+            <CameraPreview
+              ref="preview"
+              :stream="camera.stream"
+              :mirrored="camera.mirrored"
+              label="Preview kamera untuk foto"
+              class="absolute inset-0"
+              @aspect="measuredAspect = $event"
+            />
+
+            <!-- Area di luar kotak ini digelapkan, jadi yang tersimpan sama dengan yang terlihat. -->
+            <div
+              class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(30,27,46,0.55)]"
+              :style="{ width: `${guide.width}%`, height: `${guide.height}%` }"
+              aria-hidden="true"
+            />
+
+            <div
+              class="pointer-events-none absolute inset-0 bg-white transition-opacity duration-300"
+              :class="flash ? 'opacity-100' : 'opacity-0'"
+              aria-hidden="true"
+            />
+
+            <div
+              v-if="count !== null"
+              class="pointer-events-none absolute inset-0 grid place-items-center"
+              aria-live="assertive"
+            >
+              <span class="text-8xl font-semibold text-white drop-shadow-lg">{{ count }}</span>
+            </div>
+          </div>
+        </div>
+
+        <RemoteVideo v-if="split" fill :stream="remoteStream" />
       </div>
 
       <!-- Di bawah preview, supaya tidak menutupi bidikan. -->

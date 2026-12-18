@@ -43,14 +43,17 @@ const props = defineProps<{
   layout: Layout
   shots: readonly (Shot | null)[]
   design: Design
+  /** Elemen yang sedang dipilih teman, dikunci dari digeser di sini. */
+  remoteFocus?: string | null
 }>()
 
-const emit = defineEmits<{ back: []; next: [] }>()
+const emit = defineEmits<{ back: []; next: []; focus: [id: string | null] }>()
 
 const { themeId, filterId, background, frame, elements, canUndo, canRedo } = props.design
 
 const fontsReady = ref(false)
 const selectedId = ref<string | null>(null)
+watch(selectedId, (id) => emit('focus', id))
 const photoUrls = computed(() => props.shots.flatMap((shot) => (shot ? [shot.url] : [])))
 const previewUrl = computed(() => photoUrls.value[0] ?? '')
 const selected = computed(() => elements.value.find((item) => item.id === selectedId.value) ?? null)
@@ -311,6 +314,7 @@ function onKeydown(event: KeyboardEvent): void {
           :frame="frame"
           :elements="elements"
           :selected-id="selectedId"
+          :locked-id="remoteFocus ?? null"
           @select="selectedId = $event"
           @change="onChange"
         />
@@ -476,6 +480,18 @@ function onKeydown(event: KeyboardEvent): void {
           >
             <svg viewBox="0 0 100 100" class="size-full" aria-hidden="true">
               <path :d="sticker.path" :fill="sticker.fill" stroke="#1e1b2e" stroke-width="4" />
+              <text
+                v-if="sticker.label"
+                x="50"
+                y="46"
+                text-anchor="middle"
+                dominant-baseline="middle"
+                font-size="22"
+                font-weight="700"
+                fill="#1e1b2e"
+              >
+                {{ sticker.label }}
+              </text>
             </svg>
           </button>
         </div>

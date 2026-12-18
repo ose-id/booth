@@ -7,7 +7,7 @@ import { getHostToken } from '@/collab/session'
 import { collabBaseUrl } from '@/collab/signal'
 import { AppError } from '@/lib/errors'
 
-export type CollabStatus = 'connecting' | 'waiting' | 'linking' | 'linked' | 'failed' | 'offline'
+export type CollabStatus = LinkStatus | 'connecting' | 'offline'
 
 /** Server STUN publik sebagai cadangan kalau TURN dari Worker belum tersedia. */
 const STUN_SERVER: RTCIceServer = { urls: 'stun:stun.cloudflare.com:3478' }
@@ -24,6 +24,16 @@ export interface CollabOptions {
   onFileReady: () => void
 }
 
+/** Penanda teman yang tetap sama selama tab yang sama, supaya izin tidak perlu diulang saat refresh. */
+function guestIdFor(kode: string): string {
+  const key = 'booth.guest.' + kode
+  const saved = sessionStorage.getItem(key)
+  if (saved) return saved
+  const id = crypto.randomUUID()
+  sessionStorage.setItem(key, id)
+  return id
+}
+
 /**
  * Menyambungkan dokumen desain ke teman lewat server perantara dan WebRTC.
  * Dipanggil sekali per ruangan. Kalau alamat server belum diatur, status langsung offline.
@@ -32,6 +42,10 @@ export function useCollab(options: CollabOptions) {
   const status = shallowRef<CollabStatus>('connecting')
   const error = shallowRef<AppError | null>(null)
   const remoteStream = shallowRef<MediaStream | null>(null)
+  /** Id teman yang menunggu izin (hanya pembuat). */
+  const knock = shallowRef<string | null>(null)
+  /** Elemen yang sedang dipilih teman. */
+  const remoteFocus = shallowRef<string | null>(null)
   let localStream: MediaStream | null = null
   let signal: SignalLink | null = null
   let peer: PeerLink | null = null
@@ -66,9 +80,12 @@ export function useCollab(options: CollabOptions) {
       doc: options.doc,
       key,
       role: options.role,
+      guestId: guestIdFor(options.kode),
       iceServers: [STUN_SERVER],
       localStream,
       onRemoteStream: (stream) => (remoteStream.value = stream),
+      onKnock: (id) => (knock.value = id),
+      onFocus: (id) => (remoteFocus.value = id),
       onPhoto: options.onPhoto,
       onFileOpen: options.onFileReady,
       send: (message) => sendSignal(message),
@@ -125,7 +142,38 @@ export function useCollab(options: CollabOptions) {
     peer?.sendPhoto(index, blob)
   }
 
-  return { status, error, remoteStream, setLocalStream, sendPhoto, stop }
+  /** Memberi tahu teman elemen mana yang sedang dipilih. */
+  function sendFocus(id: string | null): void {
+    peer?.sendFocus(id)
+  }
+
+  /** Tamu menekan Gabung: mengetuk pintu pembuat. */
+  function join(): void {
+    peer?.knock()
+  }
+
+  /** Pembuat mengizinkan atau menolak teman yang menunggu. */
+  function approve(): void {
+    peer?.approve()
+  }
+  function reject(): void {
+    peer?.reject()
+  }
+
+  return {
+    status,
+    error,
+    remoteStream,
+    knock,
+    setLocalStream,
+    sendPhoto,
+    join,
+    sendFocus,
+    remoteFocus,
+    approve,
+    reject,
+    stop,
+  }
 }
 
 /** Mengubah balasan TURN dari Worker menjadi daftar RTCIceServer. Balasan rusak menghasilkan daftar kosong. */

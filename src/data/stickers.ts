@@ -13,6 +13,8 @@ export const STICKER_IDS = [
   'crown',
   'bow',
   'bubble',
+  'bubble-hai',
+  'bubble-wow',
   'sun',
   'leaf',
   'rainbow',
@@ -33,6 +35,8 @@ export interface StickerDef {
   name: string
   path: string
   fill: string
+  /** Tulisan di dalam stiker, digambar sebagai teks di atas path. */
+  label?: string
 }
 
 export const STICKERS: StickerDef[] = [
@@ -59,9 +63,23 @@ export const STICKERS: StickerDef[] = [
   },
   {
     id: 'bubble',
-    name: 'Balon Kata',
+    name: 'Balon Kosong',
     path: 'M50 10 C80 10 94 28 94 46 C94 64 80 80 52 80 L30 94 L34 78 C18 72 6 62 6 46 C6 28 20 10 50 10 Z',
     fill: '#ffffff',
+  },
+  {
+    id: 'bubble-hai',
+    name: 'Balon Hai',
+    path: 'M50 10 C80 10 94 28 94 46 C94 64 80 80 52 80 L30 94 L34 78 C18 72 6 62 6 46 C6 28 20 10 50 10 Z',
+    fill: '#ffffff',
+    label: 'Hai!',
+  },
+  {
+    id: 'bubble-wow',
+    name: 'Balon Wow',
+    path: 'M50 10 C80 10 94 28 94 46 C94 64 80 80 52 80 L30 94 L34 78 C18 72 6 62 6 46 C6 28 20 10 50 10 Z',
+    fill: '#ffffff',
+    label: 'Wow!',
   },
   {
     id: 'sun',

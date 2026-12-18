@@ -21,7 +21,11 @@ export function elementNode(element: DesignElement): Konva.Group {
   group.add(new Konva.Rect({ width: element.width, height: element.height, fill: 'rgba(0,0,0,0)' }))
   if (element.kind === 'text') group.add(textShape(element))
   else if (element.src) addCustomSticker(group, element, element.src)
-  else group.add(bundledSticker(element))
+  else {
+    group.add(bundledSticker(element))
+    const label = stickerById(element.stickerId ?? DEFAULT_STICKER).label
+    if (label) group.add(stickerLabel(element, label))
+  }
   return group
 }
 
@@ -36,6 +40,24 @@ function bundledSticker(element: StickerElement): Konva.Path {
     strokeScaleEnabled: false,
     scaleX: element.width / 100,
     scaleY: element.height / 100,
+    listening: false,
+  })
+}
+
+/** Tulisan di tengah balon kata, ukurannya mengikuti kotak stiker. */
+function stickerLabel(element: StickerElement, text: string): Konva.Text {
+  return new Konva.Text({
+    x: 0,
+    y: 0,
+    width: element.width,
+    height: element.height * 0.7,
+    text,
+    align: 'center',
+    verticalAlign: 'middle',
+    fontFamily: 'Poppins',
+    fontStyle: 'bold',
+    fontSize: element.height * 0.28,
+    fill: '#1e1b2e',
     listening: false,
   })
 }

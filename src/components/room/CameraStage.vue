@@ -2,11 +2,12 @@
 import { LoaderCircle } from '@lucide/vue'
 import CameraPreview from './CameraPreview.vue'
 import CallControls from './CallControls.vue'
+import RemoteVideo from './RemoteVideo.vue'
 import ErrorCard from '@/components/ui/ErrorCard.vue'
 import type { CameraController } from '@/composables/useCamera'
 import type { ErrorAction } from '@/lib/errors'
 
-const props = defineProps<{ camera: CameraController }>()
+const props = defineProps<{ camera: CameraController; remoteStream?: MediaStream | null }>()
 
 function onCameraAction(action: ErrorAction) {
   if (action === 'retry') void props.camera.start()
@@ -19,7 +20,7 @@ function onMicAction(action: ErrorAction) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="grid gap-3" :class="remoteStream ? 'sm:grid-cols-2' : ''">
     <div
       v-if="camera.status === 'error' && camera.error"
       class="grid min-h-72 place-items-center rounded-3xl bg-white px-4 py-8 ring-1 ring-line"
@@ -67,5 +68,7 @@ function onMicAction(action: ErrorAction) {
       variant="inline"
       @action="onMicAction"
     />
+
+    <RemoteVideo v-if="remoteStream" fill :stream="remoteStream" />
   </div>
 </template>

@@ -120,6 +120,10 @@ useSharedNav({
     return layout.value !== null && complete.value
   },
   setLayout: (id) => {
+    // Teman mengganti layout dari layarnya, jadi foto di sini ikut terhapus. Beri tahu dulu.
+    if (hasShots.value) {
+      notify({ tone: 'success', text: 'Teman mengganti layout. Foto yang sudah diambil dihapus.' })
+    }
     photos.chooseLayout(id)
   },
   clearLayout: () => photos.reset(),
@@ -188,10 +192,33 @@ watch(step, (next) => {
     <template v-if="valid">
       <RoomHeader :role="role" @end="confirmEnd = true" @leave="leave" />
 
+      <div
+        v-if="role === 'host' && collab?.knock.value"
+        class="fixed inset-x-0 top-16 z-30 mx-auto flex w-fit items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-lg"
+        role="alertdialog"
+        aria-live="assertive"
+      >
+        <p class="text-sm font-medium text-ink">Ada teman yang ingin bergabung</p>
+        <button
+          type="button"
+          class="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-hover"
+          @click="collab?.approve()"
+        >
+          Izinkan
+        </button>
+        <button
+          type="button"
+          class="rounded-full border border-line px-4 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink"
+          @click="collab?.reject()"
+        >
+          Tolak
+        </button>
+      </div>
+
       <main class="flex-1">
         <!-- Posisi tetap ada di pembungkus, supaya class relative di RemoteVideo tidak menimpanya. -->
         <div
-          v-if="collab?.remoteStream.value && !(step === 'session' && subject !== role)"
+          v-if="collab?.remoteStream.value && step !== 'lobby' && step !== 'session'"
           class="fixed right-3 bottom-3 z-20"
         >
           <RemoteVideo :stream="collab.remoteStream.value" />
@@ -203,12 +230,16 @@ watch(step, (next) => {
               :camera="camera"
               :invite-link="inviteLink"
               :invite-available="inviteAvailable"
+              :remote-stream="collab?.remoteStream.value ?? null"
               @next="step = 'layout'"
             />
             <GuestLobby
               v-else
               :camera="camera"
               :invite-available="inviteAvailable"
+              :remote-stream="collab?.remoteStream.value ?? null"
+              :join-status="collab?.status.value ?? 'connecting'"
+              @join="collab?.join()"
               @solo="startSolo"
             />
           </template>
@@ -255,6 +286,8 @@ watch(step, (next) => {
             :layout="layout"
             :shots="shots"
             :design="design"
+            :remote-focus="collab?.remoteFocus.value ?? null"
+            @focus="collab?.sendFocus($event)"
             @back="step = 'review'"
             @next="step = 'download'"
           />

@@ -9,6 +9,7 @@ const props = defineProps<{
   camera: CameraController
   inviteLink: string
   inviteAvailable: boolean
+  remoteStream: MediaStream | null
 }>()
 
 defineEmits<{ next: [] }>()
@@ -29,7 +30,11 @@ const canContinue = computed(() => props.camera.status === 'ready')
       </p>
     </div>
 
-    <CameraStage :camera="camera" class="lg:col-start-1 lg:row-span-3 lg:row-start-1" />
+    <CameraStage
+      :camera="camera"
+      :remote-stream="remoteStream"
+      class="lg:col-start-1 lg:row-span-3 lg:row-start-1"
+    />
 
     <InviteCard
       :available="inviteAvailable"

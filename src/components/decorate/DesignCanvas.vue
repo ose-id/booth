@@ -33,6 +33,8 @@ const props = defineProps<{
   frame: string | null
   elements: DesignElement[]
   selectedId: string | null
+  /** Elemen yang dipilih teman: tidak bisa digeser dari sini dan diberi tanda "Teman". */
+  lockedId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -68,6 +70,18 @@ let stage: Konva.Stage | null = null
 let photoLayer: Konva.Layer | null = null
 let elementLayer: Konva.Layer | null = null
 let ui: Konva.Layer | null = null
+/** Titik putar di sudut dibuat kecil (4 px di layar); ikon tidak muat di ukuran ini. */
+const ROTATE_ANCHOR_SCREEN_PX = 4
+
+function styleAnchor(anchor: Konva.Rect): void {
+  if (!anchor.name().includes('rotater')) return
+  const size = ROTATE_ANCHOR_SCREEN_PX / scale
+  anchor.size({ width: size, height: size })
+  anchor.offsetX(size / 2)
+  anchor.offsetY(size / 2)
+  anchor.cornerRadius(size / 2)
+}
+
 let transformer: Konva.Transformer | null = null
 let scale = 1
 let resizeObserver: ResizeObserver | null = null
@@ -114,7 +128,7 @@ function fit(): void {
   stage.width(el.clientWidth)
   stage.height(props.layout.height * scale)
   stage.scale({ x: scale, y: scale })
-  transformer?.anchorSize(14 / scale)
+  transformer?.anchorSize(3 / scale)
   transformer?.borderStrokeWidth(2 / scale)
   ui?.batchDraw()
 }
@@ -209,6 +223,20 @@ async function redrawPhotos(): Promise<void> {
   layer.batchDraw()
 }
 
+/** Label "Teman" di atas elemen yang sedang dipilih teman. */
+function friendTag(): Konva.Text {
+  return new Konva.Text({
+    x: 0,
+    y: -18,
+    text: 'Teman',
+    fontSize: 14,
+    fontFamily: 'Poppins',
+    fontStyle: 'bold',
+    fill: '#6d5bd0',
+    listening: false,
+  })
+}
+
 /** Lapisan elemen: stiker dan teks, dalam urutan lapisan dari props. */
 function redrawElements(): void {
   if (!elementLayer) return
@@ -216,6 +244,9 @@ function redrawElements(): void {
   layer.destroyChildren()
   for (const element of props.elements) {
     const group = elementNode(element)
+    const locked = element.id === props.lockedId
+    group.draggable(!locked)
+    if (locked) group.add(friendTag())
     group.on('mousedown touchstart', () => emit('select', element.id))
     group.on('dragend', () => {
       if (group.x() === element.x && group.y() === element.y) return
@@ -349,11 +380,16 @@ onMounted(() => {
   ui = new Konva.Layer()
   transformer = new Konva.Transformer({
     rotateEnabled: true,
+    anchorStyleFunc: styleAnchor,
     keepRatio: false,
     borderStroke: '#6d5bd0',
+    borderStrokeWidth: 3,
     anchorStroke: '#6d5bd0',
+    anchorStrokeWidth: 1.5,
     anchorFill: '#ffffff',
-    anchorCornerRadius: 3,
+    anchorSize: 3,
+    anchorCornerRadius: 5,
+    rotateAnchorOffset: 28,
     boundBoxFunc: (oldBox, newBox) => (newBox.width < 20 || newBox.height < 20 ? oldBox : newBox),
   })
   transformer.on('transformend', onTransformEnd)
@@ -393,10 +429,7 @@ watch(
   () => void redrawPhotos(),
 )
 
-watch(
-  () => props.elements,
-  () => redrawElements(),
-)
+watch([() => props.elements, () => props.lockedId], () => redrawElements())
 
 watch(
   () => props.selectedId,
