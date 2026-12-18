@@ -3,7 +3,7 @@ import type * as Y from 'yjs'
 import { hashHostToken, deriveRoomKey } from '@/collab/crypto'
 import { PeerLink, type LinkStatus } from '@/collab/peerLink'
 import { connectSignal, type SignalLink, type SignalMessage } from '@/collab/signalClient'
-import { getHostToken } from '@/collab/session'
+import { getApprovedGuests, getHostToken, rememberApprovedGuest } from '@/collab/session'
 import { collabBaseUrl } from '@/collab/signal'
 import { AppError } from '@/lib/errors'
 
@@ -88,8 +88,14 @@ export function useCollab(options: CollabOptions) {
       onFocus: (id) => (remoteFocus.value = id),
       onPhoto: options.onPhoto,
       onFileOpen: options.onFileReady,
+      approvedGuests: options.role === 'host' ? getApprovedGuests(options.kode) : [],
+      onApproved: (id) => rememberApprovedGuest(options.kode, id),
       send: (message) => sendSignal(message),
-      onStatus: (next: LinkStatus) => (status.value = next),
+      onStatus: (next: LinkStatus) => {
+        status.value = next
+        // Teman terputus: kunci elemen yang ia pilih dilepas (SPEC 9.1).
+        if (next !== 'linked') remoteFocus.value = null
+      },
     })
 
     signal = connectSignal({
@@ -115,6 +121,7 @@ export function useCollab(options: CollabOptions) {
         if (stopped) return
         status.value = 'offline'
         error.value = closeError
+        remoteFocus.value = null
         peer?.destroy()
       },
     })

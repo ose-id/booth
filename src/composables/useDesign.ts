@@ -73,6 +73,11 @@ export function useDesign() {
   /** Mulai dari awal. Riwayat undo ikut dihapus karena desain lama sudah tidak ada. */
   function reset(): void {
     clearDesign(design)
+    clearHistory()
+  }
+
+  /** Teman menekan Mulai Lagi: desain sudah dihapus lewat dokumen, riwayat undo di sini ikut dihapus. */
+  function clearHistory(): void {
     undoManager.clear()
     refreshStacks()
   }
@@ -108,6 +113,7 @@ export function useDesign() {
     undo,
     redo,
     reset,
+    clearHistory,
   }
 }
 

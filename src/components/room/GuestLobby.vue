@@ -42,21 +42,27 @@ defineEmits<{ join: []; solo: [] }>()
         <p v-if="joinStatus === 'asking'" class="text-center font-medium text-ink">
           Menunggu izin dari pembuat sesi...
         </p>
+        <p v-else-if="joinStatus === 'linking'" class="text-center font-medium text-ink">
+          Diizinkan. Menyambungkan...
+        </p>
+        <p v-else-if="joinStatus === 'linked'" class="text-center font-medium text-ink">
+          Sudah tersambung. Tunggu pembuat sesi memilih layout.
+        </p>
         <p v-if="joinStatus === 'rejected'" class="mb-4 text-sm leading-relaxed text-ink-soft">
           {{ ERROR_CATALOG['join-rejected'].message }}
         </p>
         <button
-          v-if="joinStatus !== 'asking'"
+          v-if="!['asking', 'linking', 'linked'].includes(joinStatus)"
           type="button"
           class="w-full rounded-full bg-accent px-6 py-3.5 font-semibold text-white shadow-sm shadow-accent/30 transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-soft disabled:shadow-none"
-          :disabled="camera.status !== 'ready'"
+          :disabled="camera.status !== 'ready' || joinStatus === 'connecting'"
           @click="$emit('join')"
         >
           Gabung
         </button>
         <p class="mt-4 flex items-start gap-2 text-sm leading-relaxed text-ink-soft">
           <ShieldCheck class="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-          Pembuat sesi akan melihat kameramu sebelum mengizinkan kamu masuk.
+          Kamera kalian baru saling terlihat setelah pembuat sesi mengizinkan kamu masuk.
         </p>
       </template>
 

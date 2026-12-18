@@ -40,6 +40,10 @@ export interface PeerOptions {
   onPhoto: (index: number, blob: Blob) => void
   /** Channel foto siap dan sudah diizinkan, jadi foto yang ada bisa dikirim sekarang. */
   onFileOpen: () => void
+  /** Teman yang sudah diizinkan sebelum halaman dimuat ulang (hanya pembuat). */
+  approvedGuests?: readonly string[]
+  /** Teman baru saja diizinkan. Pemanggil menyimpannya supaya tidak perlu izin ulang setelah reload. */
+  onApproved?: (id: string) => void
   /** Mengirim pesan ke server perantara. */
   send: (message: SignalMessage) => void
   onStatus: (status: LinkStatus) => void
@@ -96,9 +100,9 @@ class Reassembler {
  * - `doc` untuk update Yjs,
  * - `file` untuk foto, dengan backpressure.
  *
- * Alur izin masuk (SPEC bagian 5.1): teman mengirim `hello`. Pembuat langsung membuat
- * koneksi supaya bisa melihat kamera teman, lalu menunggu "Izinkan" atau "Tolak".
- * Data desain dan foto baru dikirim setelah diizinkan.
+ * Alur izin masuk (SPEC bagian 5.1): teman mengirim `hello`, lalu pembuat menunggu "Izinkan"
+ * atau "Tolak". Koneksi (video, suara, data desain, foto) baru dibuat setelah diizinkan,
+ * jadi kedua orang tidak saling melihat sebelum itu.
  * Host selalu yang membuat offer, supaya tidak terjadi dua offer bersamaan.
  */
 export class PeerLink {
@@ -115,9 +119,14 @@ export class PeerLink {
   private pendingId: string | null = null
   /** Teman yang pernah diizinkan selama sesi ini (hanya pembuat). Tidak perlu izin ulang. */
   private readonly approved = new Set<string>()
-  /** Tamu sudah mengetuk dan menunggu keputusan. */
-  private asking = false
+  /**
+   * Tamu sudah menekan Gabung dan tidak ditolak. Tidak ikut direset saat koneksi putus, supaya
+   * tamu mengetuk lagi begitu pembuat kembali (SPEC 5.4).
+   */
+  private joined = false
   private restartTimer: ReturnType<typeof setTimeout> | undefined
+  /** Sinyal diproses satu per satu sesuai urutan datang, supaya offer selalu sebelum izin. */
+  private signalQueue: Promise<void> = Promise.resolve()
 
   private readonly onDocUpdate = (update: Uint8Array, origin: unknown) => {
     if (origin === REMOTE_ORIGIN || !this.admitted) return
@@ -132,6 +141,7 @@ export class PeerLink {
   constructor(private readonly options: PeerOptions) {
     this.iceServers = options.iceServers
     this.localStream = options.localStream
+    for (const id of options.approvedGuests ?? []) this.approved.add(id)
     options.doc.on('update', this.onDocUpdate)
   }
 
@@ -151,7 +161,11 @@ export class PeerLink {
     const id = this.pendingId
     if (!id || this.options.role !== 'host') return
     this.approved.add(id)
-    this.grant()
+    this.options.onApproved?.(id)
+    // Banner ditutup sekarang supaya klik kedua tidak membuat koneksi lagi.
+    this.pendingId = null
+    this.options.onKnock(null)
+    void this.connect()
   }
 
   /** Pembuat menolak teman yang sedang menunggu. Koneksinya ditutup. */
@@ -187,7 +201,7 @@ export class PeerLink {
   knock(): void {
     if (this.options.role !== 'guest') return
     this.reset()
-    this.asking = true
+    this.joined = true
     this.options.onStatus('asking')
     void this.sendSignal({ kind: 'hello', id: this.options.guestId })
   }
@@ -195,8 +209,9 @@ export class PeerLink {
   /** Presence dari server: host-joined, guest-joined, host-left, guest-left. */
   handlePresence(payload: string): void {
     if (this.options.role === 'guest' && payload === 'host-joined') {
-      // Tamu hanya mengetuk ulang kalau sudah menekan Gabung; kalau belum, tidak ada yang dilakukan.
-      if (this.asking) this.knock()
+      // Pembuat masuk lagi (misalnya setelah refresh). Tamu yang sudah menekan Gabung mengetuk lagi;
+      // kalau sudah pernah diizinkan, pembuat langsung menyambungkan dan mengambil foto serta desain.
+      if (this.joined) this.knock()
     } else if (payload === 'host-left' || payload === 'guest-left') {
       this.reset()
       this.options.onStatus('waiting')
@@ -204,18 +219,26 @@ export class PeerLink {
   }
 
   /** Sinyal terenkripsi dari teman. Yang tidak bisa dibuka diabaikan. */
-  async handleSignal(sealed: string): Promise<void> {
+  handleSignal(sealed: string): Promise<void> {
+    const run = this.signalQueue.then(() => this.processSignal(sealed))
+    this.signalQueue = run.catch(() => undefined)
+    return run
+  }
+
+  private async processSignal(sealed: string): Promise<void> {
     const message = (await openJson(this.options.key, sealed)) as SignalKind | null
     if (!message || typeof message !== 'object' || !('kind' in message)) return
 
     if (message.kind === 'hello' && this.options.role === 'host') {
       const id = typeof message.id === 'string' ? message.id : ''
       if (id.length === 0 || id.length > MAX_ID_LENGTH) return
-      // Koneksi dibuat dulu supaya kamera teman terlihat sebelum diizinkan.
-      await this.startOffer()
       if (this.approved.has(id)) {
-        this.grant()
+        // Teman yang sudah pernah diizinkan langsung tersambung lagi.
+        await this.connect()
       } else {
+        // Belum ada koneksi sampai pembuat menekan Izinkan.
+        this.reset()
+        this.options.onStatus('waiting')
         this.pendingId = id
         this.options.onKnock(id)
       }
@@ -239,6 +262,7 @@ export class PeerLink {
         typeof message.id === 'string' && message.id.length <= MAX_ID_LENGTH ? message.id : null
       this.options.onFocus(id)
     } else if (message.kind === 'rejected' && this.options.role === 'guest') {
+      this.joined = false
       this.reset()
       this.options.onStatus('rejected')
     }
@@ -247,6 +271,12 @@ export class PeerLink {
   destroy(): void {
     this.options.doc.off('update', this.onDocUpdate)
     this.reset()
+  }
+
+  /** Membuat koneksi ke teman yang diizinkan, lalu mengirim pesan izin. Dipakai pembuat. */
+  private async connect(): Promise<void> {
+    await this.startOffer()
+    this.grant()
   }
 
   /** Membuka akses untuk teman lalu mengirim pesan izin. Dipakai pembuat. */
@@ -311,7 +341,8 @@ export class PeerLink {
 
   private async acceptOffer(sdp: string): Promise<void> {
     this.reset()
-    this.options.onStatus('asking')
+    // Offer hanya datang setelah pembuat mengizinkan.
+    this.options.onStatus('linking')
     const pc = this.createPeer()
     pc.addEventListener('datachannel', (event) => this.setupChannel(event.channel))
     await pc.setRemoteDescription({ type: 'offer', sdp })
@@ -444,7 +475,6 @@ export class PeerLink {
   }
 
   private reset(): void {
-    this.asking = false
     if (this.restartTimer) clearTimeout(this.restartTimer)
     this.restartTimer = undefined
     this.docChannel?.close()

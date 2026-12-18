@@ -10,7 +10,7 @@ function setup(canShow: (step: RoomStep) => boolean = () => true) {
   const meta = doc.getMap<unknown>('meta')
   const step = ref<RoomStep>('lobby')
   const layoutId = ref<LayoutId | null>(null)
-  useSharedNav({
+  const nav = useSharedNav({
     doc,
     meta,
     step,
@@ -19,7 +19,7 @@ function setup(canShow: (step: RoomStep) => boolean = () => true) {
     setLayout: (id) => (layoutId.value = id),
     clearLayout: () => (layoutId.value = null),
   })
-  return { doc, meta, step, layoutId }
+  return { doc, meta, step, layoutId, nav }
 }
 
 describe('langkah dan layout bersama', () => {
@@ -52,6 +52,36 @@ describe('langkah dan layout bersama', () => {
     const { doc, meta, step } = setup((next) => next === 'lobby' || next === 'layout')
     doc.transact(() => meta.set('step', 'download'), 'remote')
     expect(step.value).toBe('lobby')
+  })
+
+  it('perubahan meta lain tidak menimpa langkah lokal yang belum tertulis', async () => {
+    const { doc, meta, step } = setup()
+    doc.transact(() => meta.set('step', 'session'), 'remote')
+    expect(step.value).toBe('session')
+    step.value = 'review'
+    doc.transact(() => meta.set('countdown', { id: 'a', at: 0, by: 'host' }), 'nav')
+    doc.transact(() => meta.delete('countdown'), 'remote')
+    expect(step.value).toBe('review')
+    await nextTick()
+    expect(meta.get('step')).toBe('review')
+  })
+
+  it('langkah teman yang tertunda diikuti setelah refresh', () => {
+    let ready = false
+    const { doc, meta, step, nav } = setup((next) => next !== 'review' || ready)
+    doc.transact(() => meta.set('step', 'review'), 'remote')
+    expect(step.value).toBe('lobby')
+    ready = true
+    nav.refresh()
+    expect(step.value).toBe('review')
+  })
+
+  it('refresh tidak menerapkan langkah lama kalau tidak ada yang tertunda', () => {
+    const { doc, meta, step, nav } = setup()
+    doc.transact(() => meta.set('step', 'session'), 'remote')
+    step.value = 'review'
+    nav.refresh()
+    expect(step.value).toBe('review')
   })
 
   it('layout kosong dari teman mengosongkan layout', () => {

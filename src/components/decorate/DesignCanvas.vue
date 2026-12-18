@@ -33,7 +33,7 @@ const props = defineProps<{
   frame: string | null
   elements: DesignElement[]
   selectedId: string | null
-  /** Elemen yang dipilih teman: tidak bisa digeser dari sini dan diberi tanda "Teman". */
+  /** Elemen yang dipilih teman: dikunci di sini (tidak bisa dipilih, digeser, atau diedit) dan diberi tanda "Teman". */
   lockedId?: string | null
 }>()
 
@@ -62,7 +62,6 @@ interface TextEditor {
   value: string
 }
 const editor = ref<TextEditor | null>(null)
-let skipSave = false
 
 // Tiga lapisan: foto (jarang berubah), elemen (sering berubah), dan UI transformer.
 // Drag atau edit teks hanya menggambar ulang lapisan elemen, tidak memproses foto lagi.
@@ -70,16 +69,34 @@ let stage: Konva.Stage | null = null
 let photoLayer: Konva.Layer | null = null
 let elementLayer: Konva.Layer | null = null
 let ui: Konva.Layer | null = null
-/** Titik putar di sudut dibuat kecil (4 px di layar); ikon tidak muat di ukuran ini. */
-const ROTATE_ANCHOR_SCREEN_PX = 4
+// Transformer Konva digambar dalam piksel layar, tidak ikut skala kanvas, jadi ukuran di bawah
+// tidak perlu dibagi skala.
+/** Kotak di sisi dan sudut. */
+const ANCHOR_PX = 3
+/** Titik putar berbentuk lingkaran kecil; ikon tidak muat di ukuran ini. */
+const ROTATE_ANCHOR_PX = 4
+/** Area sentuh tiap titik pegangan. Lebih besar dari gambarnya supaya mudah dipegang di HP. */
+const ANCHOR_HIT_PX = 20
 
 function styleAnchor(anchor: Konva.Rect): void {
-  if (!anchor.name().includes('rotater')) return
-  const size = ROTATE_ANCHOR_SCREEN_PX / scale
-  anchor.size({ width: size, height: size })
-  anchor.offsetX(size / 2)
-  anchor.offsetY(size / 2)
-  anchor.cornerRadius(size / 2)
+  if (anchor.name().includes('rotater')) {
+    anchor.size({ width: ROTATE_ANCHOR_PX, height: ROTATE_ANCHOR_PX })
+    anchor.offsetX(ROTATE_ANCHOR_PX / 2)
+    anchor.offsetY(ROTATE_ANCHOR_PX / 2)
+    anchor.cornerRadius(ROTATE_ANCHOR_PX / 2)
+  }
+  anchor.hitFunc((context, shape) => {
+    const center = shape.width() / 2
+    context.beginPath()
+    context.rect(
+      center - ANCHOR_HIT_PX / 2,
+      center - ANCHOR_HIT_PX / 2,
+      ANCHOR_HIT_PX,
+      ANCHOR_HIT_PX,
+    )
+    context.closePath()
+    context.fillStrokeShape(shape)
+  })
 }
 
 let transformer: Konva.Transformer | null = null
@@ -128,9 +145,9 @@ function fit(): void {
   stage.width(el.clientWidth)
   stage.height(props.layout.height * scale)
   stage.scale({ x: scale, y: scale })
-  transformer?.anchorSize(3 / scale)
-  transformer?.borderStrokeWidth(2 / scale)
   ui?.batchDraw()
+  // Tanda "Teman" berukuran tetap di layar, jadi digambar ulang saat skala berubah.
+  if (props.lockedId) redrawElements()
 }
 
 function findNode(id: string): Konva.Node | undefined {
@@ -223,18 +240,42 @@ async function redrawPhotos(): Promise<void> {
   layer.batchDraw()
 }
 
-/** Label "Teman" di atas elemen yang sedang dipilih teman. */
-function friendTag(): Konva.Text {
-  return new Konva.Text({
-    x: 0,
-    y: -18,
-    text: 'Teman',
-    fontSize: 14,
-    fontFamily: 'Poppins',
-    fontStyle: 'bold',
-    fill: '#6d5bd0',
-    listening: false,
-  })
+/**
+ * Warna tanda teman: aksen utama palet (SPEC 11.1). Teks putih di atasnya kontrasnya sekitar 5,2:1.
+ * Bedanya dari pilihan sendiri ada di garis putus-putus dan label "Teman".
+ */
+const FRIEND_COLOR = '#6d5bd0'
+
+/**
+ * Tanda elemen yang sedang dipilih teman (SPEC 9.1): garis putus-putus dan label "Teman".
+ * Ukurannya dihitung dalam piksel layar supaya tetap terbaca walau kanvas diperkecil.
+ */
+function friendMark(element: DesignElement): Konva.Group {
+  const px = 1 / scale
+  const mark = new Konva.Group({ listening: false })
+  mark.add(
+    new Konva.Rect({
+      width: element.width,
+      height: element.height,
+      stroke: FRIEND_COLOR,
+      strokeWidth: 2 * px,
+      dash: [6 * px, 4 * px],
+    }),
+  )
+  const label = new Konva.Label({ y: -22 * px })
+  label.add(new Konva.Tag({ fill: FRIEND_COLOR, cornerRadius: 4 * px }))
+  label.add(
+    new Konva.Text({
+      text: 'Teman',
+      fontSize: 11 * px,
+      fontFamily: 'Poppins',
+      fontStyle: 'bold',
+      fill: '#ffffff',
+      padding: 4 * px,
+    }),
+  )
+  mark.add(label)
+  return mark
 }
 
 /** Lapisan elemen: stiker dan teks, dalam urutan lapisan dari props. */
@@ -246,8 +287,11 @@ function redrawElements(): void {
     const group = elementNode(element)
     const locked = element.id === props.lockedId
     group.draggable(!locked)
-    if (locked) group.add(friendTag())
-    group.on('mousedown touchstart', () => emit('select', element.id))
+    if (locked) group.add(friendMark(element))
+    // Elemen yang dipilih teman tidak bisa dipilih di sini, jadi tidak bisa diubah ukuran atau dihapus.
+    group.on('mousedown touchstart', () => {
+      if (!locked) emit('select', element.id)
+    })
     group.on('dragend', () => {
       if (group.x() === element.x && group.y() === element.y) return
       emit('change', element.id, { x: group.x(), y: group.y() })
@@ -299,13 +343,12 @@ function onElementClick(target: Konva.Node): void {
   lastClick = isDouble ? null : { id, time: now }
   if (!isDouble) return
   const element = props.elements.find((item) => item.id === id)
-  if (element?.kind === 'text') openEditor(element)
+  if (element?.kind === 'text' && id !== props.lockedId) openEditor(element)
 }
 
 function openEditor(element: TextElement): void {
   const node = findNode(element.id)
   if (!node) return
-  skipSave = false
   const rect = node.getClientRect()
   editor.value = {
     id: element.id,
@@ -325,18 +368,11 @@ function openEditor(element: TextElement): void {
 function finishEditor(): void {
   const current = editor.value
   editor.value = null
-  const shouldSave = current !== null && !skipSave
-  skipSave = false
-  if (!current || !shouldSave) return
+  if (!current) return
   const element = props.elements.find((item) => item.id === current.id)
   if (element?.kind === 'text' && element.text !== current.value) {
     emit('change', current.id, { text: current.value })
   }
-}
-
-function cancelEditor(): void {
-  skipSave = true
-  editor.value = null
 }
 
 /**
@@ -383,12 +419,12 @@ onMounted(() => {
     anchorStyleFunc: styleAnchor,
     keepRatio: false,
     borderStroke: '#6d5bd0',
-    borderStrokeWidth: 3,
+    borderStrokeWidth: 1.5,
     anchorStroke: '#6d5bd0',
     anchorStrokeWidth: 1.5,
     anchorFill: '#ffffff',
-    anchorSize: 3,
-    anchorCornerRadius: 5,
+    anchorSize: ANCHOR_PX,
+    anchorCornerRadius: 1,
     rotateAnchorOffset: 28,
     boundBoxFunc: (oldBox, newBox) => (newBox.width < 20 || newBox.height < 20 ? oldBox : newBox),
   })
@@ -431,6 +467,17 @@ watch(
 
 watch([() => props.elements, () => props.lockedId], () => redrawElements())
 
+// Teman memilih elemen yang sedang kita pilih (hampir bersamaan): pilihan kita dilepas.
+// Teks yang sedang diketik tetap disimpan.
+watch(
+  () => props.lockedId,
+  (id) => {
+    if (!id || id !== props.selectedId) return
+    if (editor.value?.id === id) finishEditor()
+    emit('select', null)
+  },
+)
+
 watch(
   () => props.selectedId,
   () => attachSelection(),
@@ -461,7 +508,7 @@ watch(
         textAlign: editor.align,
       }"
       @blur="finishEditor"
-      @keydown.esc.prevent="cancelEditor"
+      @keydown.esc.prevent.stop="finishEditor"
     />
   </div>
 </template>

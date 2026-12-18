@@ -22,9 +22,11 @@ import { useCamera } from '@/composables/useCamera'
 import { usePhotos } from '@/composables/usePhotos'
 import { useDesign } from '@/composables/useDesign'
 import { useCollab } from '@/composables/useCollab'
-import { useSharedNav } from '@/composables/useSharedNav'
+import { NAV_ORIGIN, useSharedNav } from '@/composables/useSharedNav'
 import { useSharedCountdown } from '@/composables/useSharedCountdown'
 import { useSharedSubject } from '@/composables/useSharedSubject'
+import { useSharedMirror } from '@/composables/useSharedMirror'
+import { useSharedRetake } from '@/composables/useSharedRetake'
 import type { LayoutId } from '@/data/layouts'
 import { STEP_LABELS, stepNeedsCamera, type RoomStep } from '@/data/steps'
 import { buildInviteLink } from '@/lib/invite'
@@ -64,12 +66,37 @@ const shotSync = useSharedCountdown(design.design.doc, design.design.meta)
 // Siapa yang difoto. Foto diambil di perangkatnya (SPEC bagian 7).
 const subjectSync = useSharedSubject(design.design.doc, design.design.meta)
 const subject = subjectSync.subject
+// Kamera teman dicerminkan atau tidak, supaya sisinya di foto sama seperti di layarnya.
+const { friendMirrored } = useSharedMirror(
+  design.design.doc,
+  design.design.meta,
+  role,
+  () => camera.mirrored,
+)
+
+/**
+ * Foto yang tiba sebelum layout diketahui, misalnya setelah pembuat me-refresh: foto dari teman
+ * bisa lebih dulu sampai daripada dokumen desain. Disimpan dulu, lalu dipasang begitu layout ada.
+ */
+const pendingPhotos = new Map<number, Blob>()
 
 /** Foto dari teman masuk ke slot yang sama. Indeks di luar layout kita diabaikan. */
 function receivePhoto(index: number, blob: Blob) {
-  if (!layout.value || index >= total.value) return
+  if (!layout.value) {
+    pendingPhotos.set(index, blob)
+    return
+  }
+  if (index >= total.value) return
   photos.setShot(index, blob)
 }
+
+watch(layout, (next) => {
+  if (!next) return
+  for (const [index, blob] of pendingPhotos) {
+    if (index < total.value) photos.setShot(index, blob)
+  }
+  pendingPhotos.clear()
+})
 
 const collab = valid
   ? useCollab({
@@ -108,8 +135,8 @@ if (collab) {
   })
 }
 
-// Langkah dan layout disamakan lewat dokumen Yjs. Foto belum ikut (belum ada transfer file).
-useSharedNav({
+// Langkah dan layout disamakan lewat dokumen Yjs. Foto dikirim terpisah lewat channel file.
+const nav = useSharedNav({
   doc: design.design.doc,
   meta: design.design.meta,
   step,
@@ -126,20 +153,48 @@ useSharedNav({
     }
     photos.chooseLayout(id)
   },
-  clearLayout: () => photos.reset(),
+  // Layout dikosongkan hanya oleh Mulai Lagi (SPEC bagian 10). Foto dan riwayat undo di sini ikut dihapus.
+  clearLayout: () => {
+    if (hasShots.value)
+      notify({ tone: 'success', text: 'Teman memulai lagi. Foto dan desain dihapus.' })
+    photos.reset()
+    pendingPhotos.clear()
+    design.clearHistory()
+  },
+})
+// Perintah pindah ke Review bisa tiba sebelum foto terakhir dari teman. Begitu foto lengkap, ikuti lagi.
+watch(complete, (done) => {
+  if (done) nav.refresh()
 })
 
 // Null kalau sedang mengambil foto baru, angka kalau mengambil ulang satu foto.
-const retakeIndex = ref<number | null>(null)
+// Disamakan dengan teman, supaya foto ulang masuk ke slot yang sama di kedua perangkat.
+const retake = useSharedRetake(design.design.doc, design.design.meta)
+const retakeIndex = retake.index
 
-/** Mulai lagi: foto dan desain dihapus, lalu kembali ke Pilih Layout di perangkat ini. */
+/**
+ * Mulai Lagi berlaku untuk keduanya (SPEC bagian 10): foto dan desain dihapus, lalu kembali ke
+ * Pilih Layout. Desain, layout, dan langkah dikirim dalam satu update, supaya layar teman tidak
+ * sempat menampilkan langkah lama tanpa layout.
+ */
 function restart(): void {
-  design.reset()
+  const { doc, meta } = design.design
+  doc.transact(() => {
+    design.reset()
+    for (const key of ['retake', 'countdown']) meta.delete(key)
+    meta.set('layout', '')
+    meta.set('step', 'layout')
+  }, NAV_ORIGIN)
   photos.reset()
-  retakeIndex.value = null
+  pendingPhotos.clear()
+  retake.set(null)
   step.value = 'layout'
 }
-const sessionIndex = computed(() => retakeIndex.value ?? photos.nextIndex.value)
+// Indeks ambil ulang di luar layout kita (misalnya layout baru saja diganti) diabaikan.
+const sessionIndex = computed(() => {
+  const index = retakeIndex.value
+  return index !== null && index < total.value ? index : photos.nextIndex.value
+})
 
 function chooseLayout(id: LayoutId) {
   photos.chooseLayout(id)
@@ -153,17 +208,23 @@ function onShot(blob: Blob) {
   const index = sessionIndex.value
   photos.setShot(index, blob)
   collab?.sendPhoto(index, blob)
-  retakeIndex.value = null
-  step.value = complete.value ? 'review' : 'session'
+  if (complete.value) {
+    // Langkah Review dikirim dulu; mode ambil ulang dilepas oleh watch(step) di bawah. Dengan
+    // urutan ini layar teman tidak sempat menampilkan sesi foto tanpa nomor foto.
+    step.value = 'review'
+  } else {
+    retake.set(null)
+    step.value = 'session'
+  }
 }
 
 function startRetake(index: number) {
-  retakeIndex.value = index
+  retake.set(index)
   step.value = 'session'
 }
 
 function cancelRetake() {
-  retakeIndex.value = null
+  // Mode ambil ulang dilepas oleh watch(step) setelah langkah Review terkirim.
   step.value = 'review'
 }
 
@@ -181,9 +242,10 @@ function startSolo() {
   router.replace({ name: 'room', params: { kode: session.kode, kunci: session.kunci } })
 }
 
-// Kalau langkah berganti selagi mengambil ulang, batalkan mode ambil ulang.
+// Kalau langkah berganti selagi mengambil ulang, batalkan mode ambil ulang. Watch ini dibuat
+// setelah useSharedNav, jadi langkah baru sudah tertulis ke meta sebelum mode ambil ulang dilepas.
 watch(step, (next) => {
-  if (next !== 'session') retakeIndex.value = null
+  if (next !== 'session') retake.set(null)
 })
 </script>
 
@@ -261,6 +323,7 @@ watch(step, (next) => {
             :role="role"
             :subject="subject"
             :remote-stream="collab?.remoteStream.value ?? null"
+            :friend-mirrored="friendMirrored"
             :can-swap="role === 'host' && subject !== role && !collab?.remoteStream.value"
             @swap="subjectSync.set(role)"
             :layout="layout"

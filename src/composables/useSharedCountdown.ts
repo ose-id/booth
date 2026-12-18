@@ -10,9 +10,6 @@ export interface CountdownStart {
   by: 'host' | 'guest'
 }
 
-/** Countdown yang dibuka lebih dari 10 detik lalu dianggap basi (misalnya saat baru bergabung). */
-const FRESH_MS = 10_000
-
 function isStart(value: unknown): value is CountdownStart {
   if (typeof value !== 'object' || value === null) return false
   const { id, at } = value as Record<string, unknown>
@@ -23,6 +20,9 @@ function isStart(value: unknown): value is CountdownStart {
 /**
  * Countdown bersama lewat meta Yjs. Tekan pertama yang dipakai: kalau dua orang menekan
  * hampir bersamaan, penanda dengan waktu tekan paling awal menang.
+ *
+ * Penanda dihapus oleh penekannya setelah countdown selesai, jadi teman yang baru masuk tidak
+ * ikut countdown lama. Jam kedua perangkat tidak dibandingkan, karena bisa berbeda jauh.
  */
 export function useSharedCountdown(doc: Y.Doc, meta: Y.Map<unknown>) {
   /** Countdown dari teman. Setiap penanda baru menghasilkan objek baru. */
@@ -34,7 +34,6 @@ export function useSharedCountdown(doc: Y.Doc, meta: Y.Map<unknown>) {
     const value = meta.get('countdown')
     if (!isStart(value) || value.id === seen) return
     seen = value.id
-    if (Math.abs(Date.now() - value.at) > FRESH_MS) return
     remote.value = { ...value }
   }
 
@@ -59,8 +58,14 @@ export function useSharedCountdown(doc: Y.Doc, meta: Y.Map<unknown>) {
     return localStart
   }
 
+  /** Countdown kita selesai. Penanda dihapus, kecuali sudah diganti penanda baru dari teman. */
   function finish(): void {
+    const mine = localStart
     localStart = null
+    const current = meta.get('countdown')
+    if (mine && isStart(current) && current.id === mine.id) {
+      doc.transact(() => meta.delete('countdown'), NAV_ORIGIN)
+    }
   }
 
   return { remote, start, pending, finish }

@@ -241,6 +241,9 @@ function onKeydown(event: KeyboardEvent): void {
   } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedId.value) {
     event.preventDefault()
     removeSelected()
+  } else if (event.key === 'Escape' && selectedId.value) {
+    // Escape melepas pilihan, seperti klik di area kosong kanvas.
+    selectedId.value = null
   }
 }
 </script>

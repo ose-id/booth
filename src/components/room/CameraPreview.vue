@@ -4,11 +4,16 @@ import { AppError } from '@/lib/errors'
 import { centerCrop } from '@/lib/crop'
 import { logDev } from '@/lib/log'
 
-const props = defineProps<{
-  stream: MediaStream | null
-  mirrored: boolean
-  label: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    stream: MediaStream | null
+    mirrored: boolean
+    label: string
+    /** Suara sendiri dimatikan supaya tidak menggema. Video teman memutar suaranya. */
+    muted?: boolean
+  }>(),
+  { muted: true },
+)
 
 const emit = defineEmits<{ aspect: [value: number] }>()
 
@@ -33,13 +38,13 @@ function reportAspect() {
 }
 
 /**
- * Mengambil foto dari frame video yang sedang tampil, dengan resolusi penuh kamera
- * (SPEC bagian 7). Kalau kamera depan, hasilnya dicerminkan seperti preview.
+ * Video teman yang ikut difoto. onLeft: teman di sisi kiri (kalau tidak, di kanan).
+ * mirrored: teman memakai kamera depan, jadi sisinya dicerminkan seperti di layarnya.
  */
-/** Video teman yang ikut difoto. onLeft: teman di sisi kiri (kalau tidak, di kanan). */
 export interface Partner {
   element: HTMLVideoElement
   onLeft: boolean
+  mirrored: boolean
 }
 
 /**
@@ -90,7 +95,7 @@ async function capture(ratio: number, partner: Partner | null = null): Promise<B
     const ownX = friend.onLeft ? half : 0
     const friendX = friend.onLeft ? 0 : half
     drawSide(context, element, props.mirrored, ownX, half, box.height)
-    drawSide(context, friend.element, false, friendX, half, box.height)
+    drawSide(context, friend.element, friend.mirrored, friendX, half, box.height)
   } else {
     drawSide(context, element, props.mirrored, 0, box.width, box.height)
   }
@@ -102,15 +107,15 @@ async function capture(ratio: number, partner: Partner | null = null): Promise<B
   return blob
 }
 
-defineExpose({ capture })
+defineExpose({ capture, element: () => video.value })
 </script>
 
 <template>
-  <!-- muted: suara sendiri tidak diputar ulang. playsinline: wajib di iPhone. -->
+  <!-- playsinline: wajib di iPhone. -->
   <video
     ref="video"
     autoplay
-    muted
+    :muted="muted"
     playsinline
     :aria-label="label"
     class="size-full object-cover"

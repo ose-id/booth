@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { ArrowLeft, Camera, LoaderCircle, X } from '@lucide/vue'
-import CameraPreview from './CameraPreview.vue'
 import CallControls from './CallControls.vue'
-import RemoteVideo from './RemoteVideo.vue'
+import ShotPanel from './ShotPanel.vue'
 import ErrorCard from '@/components/ui/ErrorCard.vue'
 import type { CameraController } from '@/composables/useCamera'
 import type { CountdownSync } from '@/composables/useSharedCountdown'
@@ -11,7 +10,6 @@ import type { Layout } from '@/data/layouts'
 import { slotRatio } from '@/data/layouts'
 import { beep, unlockAudio } from '@/lib/beep'
 import { countdown } from '@/lib/countdown'
-import { cropGuide } from '@/lib/crop'
 import { AppError, toAppError, type ErrorAction } from '@/lib/errors'
 import { logDev } from '@/lib/log'
 
@@ -27,8 +25,10 @@ const props = defineProps<{
   /** Peran perangkat ini, dan siapa yang sedang difoto. */
   role: 'host' | 'guest'
   subject: 'host' | 'guest'
-  /** Video teman. Dipakai saat teman yang difoto. */
+  /** Video teman. Kalau ada, kedua orang masuk foto berdampingan. */
   remoteStream: MediaStream | null
+  /** Teman memakai kamera depan, jadi sisinya dicerminkan seperti di layarnya sendiri. */
+  friendMirrored: boolean
   /** Pembuat sesi boleh mengambil alih kalau teman yang difoto sudah keluar. */
   canSwap: boolean
 }>()
@@ -36,26 +36,29 @@ const props = defineProps<{
 const emit = defineEmits<{ shot: [blob: Blob]; back: []; cancel: []; swap: [] }>()
 
 const isSubject = computed(() => props.subject === props.role)
-// Saat saya yang difoto, video teman tampil di samping kamera.
-const split = computed(() => isSubject.value && props.remoteStream !== null)
+/**
+ * Berdua: kedua layar menampilkan dua panel dengan susunan sama seperti hasil foto,
+ * pembuat sesi di kiri dan teman di kanan. Masing-masing punya panduan crop dan countdown.
+ */
+const duo = computed(() => props.remoteStream !== null)
+const showOwn = computed(() => duo.value || isSubject.value)
+const showFriend = computed(() => duo.value || !isSubject.value)
+const ownOrder = computed(() => (props.role === 'host' ? 'order-1' : 'order-2'))
+const friendOrder = computed(() => (props.role === 'host' ? 'order-2' : 'order-1'))
 
-const preview = useTemplateRef<InstanceType<typeof CameraPreview>>('preview')
-const remoteVideo = useTemplateRef<InstanceType<typeof RemoteVideo>>('remoteVideo')
+const ownPanel = useTemplateRef<InstanceType<typeof ShotPanel>>('ownPanel')
+const friendPanel = useTemplateRef<InstanceType<typeof ShotPanel>>('friendPanel')
 
-// Rasio kamera dibaca dari frame yang sebenarnya, supaya panduan crop pas.
-const measuredAspect = shallowRef<number | null>(null)
-const settingsAspect = computed(() => {
-  const settings = props.camera.stream?.getVideoTracks()[0]?.getSettings()
-  return settings?.width && settings.height ? settings.width / settings.height : 16 / 9
-})
-const aspect = computed(() => measuredAspect.value ?? settingsAspect.value)
-watch(
-  () => props.camera.stream,
-  () => (measuredAspect.value = null),
+// Foto terakhir dari teman bisa tiba sebelum layar pindah ke Review, sehingga indeks sempat -1.
+const ratio = computed(() =>
+  slotRatio(props.layout, Math.min(Math.max(props.index, 0), props.layout.slots.length - 1)),
 )
-
-const ratio = computed(() => slotRatio(props.layout, props.index))
-const guide = computed(() => cropGuide(aspect.value, ratio.value))
+// Berdua, setiap orang mendapat setengah lebar slot.
+const panelRatio = computed(() => (duo.value ? ratio.value / 2 : ratio.value))
+const ownStream = computed(() => (props.camera.status === 'ready' ? props.camera.stream : null))
+const ownPlaceholder = computed(() =>
+  props.camera.status === 'error' ? 'Kamera belum menyala' : 'Menyalakan kamera...',
+)
 
 const heading = computed(() =>
   props.retake
@@ -114,18 +117,20 @@ async function run(byFriend: boolean): Promise<void> {
     )
     if (!finished) return
     count.value = null
-    // Yang difoto yang mengambil foto. Perangkat lain hanya ikut hitung mundur.
-    if (!isSubject.value) return
-
+    // Kilat di kedua layar (SPEC bagian 7).
     beep(1320, 260)
     flash.value = true
     window.setTimeout(() => (flash.value = false), 350)
 
-    if (!preview.value) throw new AppError('capture-failed')
+    // Yang difoto yang mengambil foto. Perangkat lain hanya ikut hitung mundur.
+    if (!isSubject.value) return
+    if (!ownPanel.value) throw new AppError('capture-failed')
     // Teman ikut masuk foto. Host selalu di kiri supaya kedua perangkat menghasilkan susunan yang sama.
-    const friendVideo = remoteVideo.value?.element() ?? null
-    const partner = friendVideo ? { element: friendVideo, onLeft: props.role === 'guest' } : null
-    const blob = await preview.value.capture(ratio.value, partner)
+    const friendVideo = duo.value ? (friendPanel.value?.element() ?? null) : null
+    const partner = friendVideo
+      ? { element: friendVideo, onLeft: props.role === 'guest', mirrored: props.friendMirrored }
+      : null
+    const blob = await ownPanel.value.capture(ratio.value, partner)
     if (signal.aborted) return
     emit('shot', blob)
   } catch (error) {
@@ -185,89 +190,42 @@ onBeforeUnmount(() => controller?.abort())
     </div>
 
     <section class="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-      <div :class="split ? 'grid gap-3 sm:grid-cols-2' : ''">
-        <div
-          v-if="!isSubject"
-          class="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-ink"
-        >
-          <CameraPreview
-            v-if="remoteStream"
-            :stream="remoteStream"
-            :mirrored="false"
-            label="Video teman yang difoto"
-            class="absolute inset-0"
-          />
-          <p v-else class="absolute inset-0 grid place-items-center px-6 text-center text-white/80">
-            Menunggu video teman...
-          </p>
-          <div
-            v-if="count !== null"
-            class="pointer-events-none absolute inset-0 grid place-items-center"
-            aria-live="assertive"
-          >
-            <span class="text-8xl font-semibold text-white drop-shadow-lg">{{ count }}</span>
-          </div>
-        </div>
+      <div
+        v-if="isSubject && camera.status === 'error' && camera.error"
+        class="grid min-h-72 place-items-center rounded-3xl bg-white px-4 py-8 ring-1 ring-line"
+      >
+        <ErrorCard :error="camera.error" @action="onCameraAction" />
+      </div>
 
-        <div
-          v-else-if="camera.status === 'error' && camera.error"
-          class="grid min-h-72 place-items-center rounded-3xl bg-white px-4 py-8 ring-1 ring-line"
-        >
-          <ErrorCard :error="camera.error" @action="onCameraAction" />
-        </div>
-
-        <div
-          v-else-if="camera.status !== 'ready' || !camera.stream"
-          class="grid aspect-[4/3] place-items-center rounded-3xl bg-ink text-white"
-        >
-          <div class="flex flex-col items-center gap-3 text-center">
-            <LoaderCircle class="size-8 animate-spin text-accent-line" aria-hidden="true" />
-            <p class="font-semibold">Menyalakan kamera...</p>
-          </div>
-        </div>
-
-        <div
-          v-else
-          class="mx-auto overflow-hidden rounded-3xl bg-ink"
-          :style="{
-            aspectRatio: String(aspect),
-            width: `min(100%, calc(68vh * ${aspect}))`,
-          }"
-        >
-          <div class="relative size-full">
-            <CameraPreview
-              ref="preview"
-              :stream="camera.stream"
-              :mirrored="camera.mirrored"
-              label="Preview kamera untuk foto"
-              class="absolute inset-0"
-              @aspect="measuredAspect = $event"
-            />
-
-            <!-- Area di luar kotak ini digelapkan, jadi yang tersimpan sama dengan yang terlihat. -->
-            <div
-              class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(30,27,46,0.55)]"
-              :style="{ width: `${guide.width}%`, height: `${guide.height}%` }"
-              aria-hidden="true"
-            />
-
-            <div
-              class="pointer-events-none absolute inset-0 bg-white transition-opacity duration-300"
-              :class="flash ? 'opacity-100' : 'opacity-0'"
-              aria-hidden="true"
-            />
-
-            <div
-              v-if="count !== null"
-              class="pointer-events-none absolute inset-0 grid place-items-center"
-              aria-live="assertive"
-            >
-              <span class="text-8xl font-semibold text-white drop-shadow-lg">{{ count }}</span>
-            </div>
-          </div>
-        </div>
-
-        <RemoteVideo v-if="split" ref="remoteVideo" fill :stream="remoteStream" />
+      <div v-else :class="duo ? 'grid items-start gap-3 sm:grid-cols-2' : ''">
+        <ShotPanel
+          v-if="showOwn"
+          ref="ownPanel"
+          :class="ownOrder"
+          :stream="ownStream"
+          :mirrored="camera.mirrored"
+          :muted="true"
+          label="Preview kamera untuk foto"
+          :ratio="panelRatio"
+          :count="count"
+          :flash="flash"
+          :tag="duo ? 'Kamu' : undefined"
+          :placeholder="ownPlaceholder"
+        />
+        <ShotPanel
+          v-if="showFriend"
+          ref="friendPanel"
+          :class="friendOrder"
+          :stream="remoteStream"
+          :mirrored="friendMirrored"
+          :muted="false"
+          label="Video teman"
+          :ratio="panelRatio"
+          :count="count"
+          :flash="flash"
+          :tag="duo ? 'Teman' : undefined"
+          placeholder="Menunggu video teman..."
+        />
       </div>
 
       <!-- Di bawah preview, supaya tidak menutupi bidikan. -->

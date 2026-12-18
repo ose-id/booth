@@ -14,7 +14,7 @@ User membuka landing page, menekan "Mulai Sekarang", lalu masuk ke ruangan denga
 - Tidak ada database dan tidak ada akun.
 - Foto, video, suara, dan desain dikirim **langsung antar dua perangkat** dengan **enkripsi end-to-end**. Tidak ada yang disimpan di server.
 - Ada satu **server kecil (Cloudflare Worker)** yang hanya bertugas mempertemukan dua browser dan tidak bisa membaca isi sesi. Detailnya di bagian 12.
-- Alamat: `https://ose.github.io/booth/`
+- Alamat: `https://ose-id.github.io/booth/`
 
 ## 2. Teknologi dan hosting
 
@@ -88,7 +88,7 @@ Tampilan untuk teman yang membuka link:
 - Setelah menekan "Gabung", teman menunggu dengan status "Menunggu izin dari pembuat sesi...".
 
 Izin masuk:
-- Setiap orang yang membuka link harus diizinkan dulu oleh pembuat sesi. Pembuat sesi melihat preview kamera orang itu beserta tombol **"Izinkan"** dan **"Tolak"**.
+- Setiap orang yang membuka link harus diizinkan dulu oleh pembuat sesi. Pembuat sesi melihat pemberitahuan dengan tombol **"Izinkan"** dan **"Tolak"**. Video, suara, dan data baru tersambung setelah "Izinkan" ditekan, jadi kedua orang tidak saling melihat sebelum itu.
 - Teman yang sudah pernah diizinkan bisa masuk lagi tanpa izin ulang selama tab browsernya sama.
 
 Izin kamera dan mikrofon diminta di Lobby. Kalau mikrofon ditolak, user tetap bisa lanjut tanpa suara.
@@ -117,7 +117,8 @@ Kalau server perantara tidak bisa dihubungi, foto sendiri tetap bisa dilakukan. 
 - Pembuat sesi punya tombol **"Akhiri Sesi"** (dengan konfirmasi). Teman punya tombol **"Keluar"**.
 - Teman yang keluar atau terputus bisa **masuk lagi lewat link yang sama** selama sesi masih berjalan, dan langsung menerima foto serta desain terbaru.
 - Kalau yang difoto adalah teman dan ia keluar, pembuat sesi bisa menunggunya masuk lagi atau menekan "Tukar" supaya dirinya yang difoto.
-- Kalau koneksi pembuat sesi terputus tanpa sengaja (refresh atau sinyal hilang), sesi ditahan **2 menit**. Kalau pembuat sesi kembali dalam waktu itu, sesi berlanjut dan foto serta desain diambil kembali dari teman. Kalau tidak, sesi berakhir.
+- Kalau koneksi pembuat sesi terputus tanpa sengaja (refresh atau sinyal hilang), sesi ditahan **10 menit**. Kalau pembuat sesi kembali dalam waktu itu, sesi berlanjut dan foto serta desain diambil kembali dari teman. Kalau tidak, sesi berakhir.
+- Teman yang sudah diizinkan tidak perlu diizinkan ulang saat salah satu me-refresh di tab yang sama. Teman yang me-refresh cukup menekan Gabung lagi; kalau pembuat yang me-refresh, teman tersambung lagi dengan sendirinya.
 - Saat sesi berakhir, teman masih bisa men-download hasil terakhir yang ada di perangkatnya sebelum kembali ke beranda.
 - Maksimal **2 orang**. Batas ini dijaga oleh server perantara. Orang ketiga melihat pesan **"Sesi ini sudah berisi 2 orang"**.
 - Kode ruangan berupa 16 karakter acak, dan kunci rahasia 128-bit, jadi link sulit ditebak.
@@ -157,13 +158,9 @@ Tabel ini menjadi satu-satunya acuan. Kode layout, template download, dan pengec
 
 ## 7. Sesi foto
 
-Layar orang yang difoto:
-- Kamera sendiri tampil besar, dicerminkan, dengan panduan crop.
-- Video teman tampil kecil di pojok.
+Saat berdua, kedua layar menampilkan dua panel berdampingan dengan susunan yang sama seperti hasil foto: pembuat sesi di kiri, teman di kanan. Setiap panel diberi label ("Kamu" atau "Teman"), panduan crop untuk setengah lebar slot, countdown, dan efek kilat. Setiap sisi dicerminkan kalau orangnya memakai kamera depan, sama di kedua layar dan di hasil foto, siapa pun yang mengambil foto. Status cermin tiap orang dibagi lewat meta Yjs.
 
-Layar teman:
-- Video orang yang difoto tampil besar dengan panduan crop, dicerminkan dengan arah yang sama seperti hasil fotonya.
-- Kamera sendiri tampil kecil di pojok.
+Saat sendirian, kamera sendiri tampil besar, dicerminkan, dengan panduan crop.
 
 Di kedua layar:
 - Judul **"Foto X dari N"**, tombol besar **"Ambil Foto"**, dan tombol Mute.
@@ -197,7 +194,7 @@ Dekorasi berupa editor kecil berbasis Konva. Kanvas ditampilkan dalam skala yang
 
 - Kedua orang melihat kanvas yang sama. Setiap perubahan langsung muncul di kedua layar.
 - Elemen yang sedang dipilih teman ditandai garis warna dengan label "Teman".
-- Elemen yang sedang digeser atau diedit teman **dikunci sementara**. Kunci lepas saat teman selesai atau terputus.
+- Elemen yang sedang dipilih, digeser, atau diedit teman **dikunci sementara**: tidak bisa dipilih, digeser, diedit, atau dihapus dari layar sendiri. Kunci lepas saat teman melepas pilihannya atau terputus.
 - Pilihan tema dan filter berlaku untuk keduanya.
 - File upload (latar, stiker, frame) otomatis dikirim ke teman.
 - **Undo/redo per orang**: masing-masing hanya membatalkan perubahannya sendiri.
@@ -250,7 +247,8 @@ Stiker yang baru ditambahkan muncul di tengah kanvas.
 - Tombol **"Tambah Teks"** membuat text box baru di area bawah dengan tulisan contoh.
 - Teks bersifat opsional, **bisa lebih dari satu**, dan **bisa ditaruh di mana saja**, termasuk di atas foto.
 - Teks bisa digeser, diubah ukurannya, dan diputar lewat titik pegangan, seperti text box di Canva.
-- Isi teks diubah dengan tap dua kali.
+- Isi teks diubah dengan tap dua kali. Escape atau klik di luar menutup editor, dan tulisannya tetap disimpan (bisa dibatalkan dengan Undo).
+- Di kanvas, Escape melepas pilihan elemen.
 - Pengaturan teks: font, warna, dan perataan (kiri, tengah, kanan).
 - Pilihan font (default Poppins):
   1. Poppins
@@ -334,7 +332,7 @@ Alasan memilih lavender:
 Tujuannya: **hanya dua orang yang memegang link** yang bisa melihat isi sesi. Cloudflare (Worker dan TURN) maupun GitHub tidak bisa.
 
 Caranya:
-1. Link undangan berisi dua bagian: kode ruangan dan **kunci rahasia**, misalnya `https://ose.github.io/booth/#/r/<kode>/<kunci>`.
+1. Link undangan berisi dua bagian: kode ruangan dan **kunci rahasia**, misalnya `https://ose-id.github.io/booth/#/r/<kode>/<kunci>`.
 2. Semua yang berada setelah tanda `#` **tidak pernah dikirim browser ke server mana pun**. Jadi kunci rahasia hanya ada di perangkat pembuat sesi, perangkat teman, dan di chat tempat link dibagikan.
 3. Pesan penyambungan antar browser **dienkripsi dengan kunci rahasia itu** sebelum lewat server perantara. Server hanya meneruskan data acak yang tidak bisa dibaca maupun diubah. Pesan yang sudah diubah akan ditolak oleh browser.
 4. Foto, video, suara, dan desain dienkripsi oleh WebRTC dengan kunci yang dibuat oleh kedua browser sendiri. Sidik kunci WebRTC ini ikut dikirim di pesan penyambungan yang terenkripsi tadi. Akibatnya, server tidak bisa diam-diam menyusup di tengah.
@@ -430,7 +428,7 @@ Poin-poin berikut muncul dari aturan sesi, keamanan, dan penanganan error, dan s
 
 | No | Hal | Keputusan |
 |---|---|---|
-| 1 | Koneksi pembuat sesi terputus tanpa sengaja (refresh atau sinyal hilang) | Sesi ditahan 2 menit. Kalau pembuat sesi kembali dalam 2 menit, sesi berlanjut dan foto serta desain diambil kembali dari teman. Kalau tidak, sesi berakhir. Tombol "Akhiri Sesi" tetap langsung mengakhiri |
+| 1 | Koneksi pembuat sesi terputus tanpa sengaja (refresh atau sinyal hilang) | Sesi ditahan 10 menit. Kalau pembuat sesi kembali dalam 10 menit, sesi berlanjut dan foto serta desain diambil kembali dari teman. Kalau tidak, sesi berakhir. Tombol "Akhiri Sesi" tetap langsung mengakhiri |
 | 2 | Teman saat sesi diakhiri | Teman masih bisa men-download hasil terakhir yang ada di perangkatnya sebelum kembali ke beranda |
 | 3 | Izin masuk | Setiap orang yang membuka link harus diizinkan dulu oleh pembuat sesi ("Izinkan" atau "Tolak"). Teman yang sudah pernah diizinkan bisa masuk lagi tanpa izin ulang selama tab browsernya sama |
 | 4 | Kode singkat di pesan "Kesalahan tak terduga" | Ditampilkan, misalnya "Kode: K-07", supaya mudah dilaporkan tanpa memperlihatkan detail teknis |
@@ -449,16 +447,17 @@ Poin-poin berikut muncul dari aturan sesi, keamanan, dan penanganan error, dan s
 ### 16.2 Koneksi berdua
 
 - Kode ruangan (16 karakter base62) dan kunci rahasia (128-bit, base64url) dibuat di browser dengan `crypto.getRandomValues`.
-- Dari kunci rahasia diturunkan kunci AES-GCM (HKDF, Web Crypto API). Semua pesan penyambungan (offer, answer, ICE candidate, izin masuk) dienkripsi dengan kunci ini. Pesan yang gagal didekripsi diabaikan.
-- Satu `RTCPeerConnection` untuk video, suara, dan data. Data dikirim lewat dua DataChannel:
-  - satu untuk update Yjs, status kehadiran (presence), dan pesan kendali (mulai countdown, pindah langkah);
-  - satu untuk file (foto dan upload), dipotong menjadi bagian kecil dengan pengaturan antrean (backpressure).
-- Dokumen Yjs berisi layout, langkah aktif, daftar foto, tema, filter, dan elemen (stiker dan teks). File gambar tidak disimpan di dalam Yjs, hanya ID-nya. Isi gambarnya dikirim lewat channel file.
+- Dari kunci rahasia diturunkan kunci AES-GCM (HKDF, Web Crypto API). Semua pesan penyambungan (offer, answer, ICE candidate, izin masuk, dan penanda elemen yang sedang dipilih) dienkripsi dengan kunci ini. Isi kedua DataChannel juga dienkripsi dengan kunci yang sama, di atas enkripsi bawaan WebRTC. Pesan yang gagal didekripsi diabaikan.
+- Satu `RTCPeerConnection` untuk video, suara, dan data. Data dikirim lewat dua DataChannel. Setiap pesan dipotong menjadi bagian kecil:
+  - `doc` untuk update Yjs. Pesan kendali (pindah langkah, mulai countdown, siapa yang difoto, ambil ulang) ditulis ke dokumen Yjs, jadi ikut lewat channel ini;
+  - `file` untuk foto hasil kamera, dengan pengaturan antrean (backpressure).
+- Dokumen Yjs berisi langkah aktif, layout, penanda countdown, siapa yang difoto, mirror kamera tiap orang, slot yang sedang diambil ulang, tema, filter, gambar latar dan bingkai upload, serta elemen (stiker dan teks).
+- Foto hasil kamera tidak disimpan di Yjs. Foto dikirim lewat channel `file` bersama nomor slotnya. Gambar latar dan bingkai upload disimpan di Yjs sebagai data URL.
 - Semua pesan dari teman divalidasi dengan skema (format dan batas ukuran) sebelum diterapkan.
-- Presence (elemen yang sedang dipilih atau dikunci teman) memakai awareness dari Yjs.
+- Elemen yang sedang dipilih teman dikirim sebagai pesan `focus` lewat jalur penyambungan yang terenkripsi, bukan lewat awareness Yjs. Elemen itu terkunci di layar kita sampai teman melepasnya atau koneksinya putus.
 - Undo per orang memakai `Y.UndoManager` yang hanya melacak perubahan lokal.
-- Countdown: perangkat penekan tombol mengirim pesan mulai, dan kedua perangkat memulai countdown saat pesan diterima. Selisihnya sebesar latensi jaringan.
-- Koneksi yang putus dicoba sambung ulang otomatis (ICE restart) sebelum dianggap gagal.
+- Countdown: perangkat penekan tombol menulis penanda mulai di dokumen Yjs, dan kedua perangkat memulai countdown saat penanda diterima. Selisihnya sebesar latensi jaringan.
+- Kalau koneksi terputus lebih dari 3 detik, pembuat sesi mencoba sambung ulang otomatis (ICE restart). Kalau koneksi dinyatakan gagal, muncul pesan error koneksi.
 - Suara teman baru diputar setelah user menekan tombol ("Mulai Sekarang" atau "Gabung"), karena browser memblokir suara otomatis sebelum ada interaksi.
 - Mikrofon diminta dengan `echoCancellation`, `noiseSuppression`, dan `autoGainControl` aktif.
 - Alamat server perantara diatur lewat variabel `VITE_SIGNAL_URL`.
@@ -468,9 +467,10 @@ Poin-poin berikut muncul dari aturan sesi, keamanan, dan penanganan error, dan s
 - Satu Durable Object per ruangan, memakai WebSocket dengan mode hibernation supaya hemat biaya.
 - Ruangan baru hanya dibuat oleh koneksi pembuat sesi. Koneksi "gabung" ke ruangan yang tidak aktif ditolak dengan status "sesi tidak ditemukan".
 - Meneruskan pesan penyambungan yang sudah terenkripsi di antara dua orang, tanpa bisa membacanya. Koneksi ketiga ditolak dengan status "sesi penuh".
-- Menyimpan status sesi di storage Durable Object: aktif atau berakhir, hash penanda pembuat sesi, dan batas waktu tunggu saat pembuat terputus (memakai alarm Durable Object). Semua dihapus saat sesi berakhir.
-- Membuat kredensial TURN sementara lewat API Cloudflare Realtime, hanya untuk koneksi yang sudah berada di dalam ruangan.
-- Hanya menerima koneksi dari origin `https://ose.github.io` (ditambah localhost saat development), membatasi ukuran pesan, dan membatasi jumlah koneksi per alamat IP.
+- Menyimpan status sesi di storage Durable Object: aktif atau berakhir, hash penanda pembuat sesi, dan batas waktu tunggu 10 menit saat pembuat terputus (memakai alarm Durable Object). Semua dihapus saat sesi berakhir.
+- Membuat kredensial TURN sementara (berlaku 1 jam) lewat API Cloudflare Realtime, hanya untuk koneksi yang sudah berada di dalam ruangan.
+- Hanya menerima koneksi dari origin `https://ose-id.github.io` dan `https://ose.github.io`, ditambah `http://localhost:5173` dan `http://localhost:4173` untuk development. Daftarnya diatur di `ALLOWED_ORIGINS` pada `worker/wrangler.toml`.
+- Satu pesan dibatasi 16 KB. Koneksi baru dibatasi 30 per menit per alamat IP. Hitungannya per isolate Worker, jadi batas ini tidak mutlak.
 - Biaya: Durable Objects di paket Free punya kuota 100.000 request per hari. TURN gratis untuk 1.000 GB pertama tiap bulan, setelah itu $0,05 per GB, dan hanya terpakai untuk sesi yang gagal tersambung langsung. Angka ini dicek ulang saat menyiapkan akun.
 
 ### 16.4 Penanganan error
@@ -513,7 +513,7 @@ booth/
 └── worker/                        # Cloudflare Worker (signaling, status sesi, kredensial TURN)
     ├── src/index.ts
     ├── src/room.ts                # Durable Object per ruangan
-    └── wrangler.jsonc
+    └── wrangler.toml
 ```
 
 ## 17. Persiapan akun (dikerjakan belakangan)

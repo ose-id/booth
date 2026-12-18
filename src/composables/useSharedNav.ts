@@ -30,12 +30,15 @@ function isLayoutId(value: unknown): value is LayoutId {
  * Perubahan dari teman diterapkan dulu ke layout, baru ke langkah, karena langkah
  * setelah layout bergantung pada layout yang sudah ada.
  */
-export function useSharedNav(options: SharedNavOptions): void {
+export function useSharedNav(options: SharedNavOptions): { refresh: () => void } {
   const { doc, meta, step, layoutId } = options
 
   function write(key: 'step' | 'layout', value: string): void {
     doc.transact(() => meta.set(key, value), NAV_ORIGIN)
   }
+
+  /** Langkah dari teman yang belum bisa ditampilkan di sini, misalnya karena foto belum tiba. */
+  let deferred: RoomStep | null = null
 
   function apply(): void {
     const remoteLayout = meta.get('layout')
@@ -46,13 +49,37 @@ export function useSharedNav(options: SharedNavOptions): void {
     }
 
     const remoteStep = meta.get('step')
-    if (isRoomStep(remoteStep) && remoteStep !== step.value && options.canShow(remoteStep)) {
+    if (!isRoomStep(remoteStep) || remoteStep === step.value) {
+      deferred = null
+    } else if (options.canShow(remoteStep)) {
+      deferred = null
       step.value = remoteStep
+    } else {
+      deferred = remoteStep
     }
   }
 
-  meta.observe(apply)
-  onScopeDispose(() => meta.unobserve(apply))
+  /**
+   * Mencoba lagi langkah teman yang tadi tertunda. Hanya kalau dokumen masih meminta langkah itu,
+   * supaya perubahan langkah kita sendiri yang belum tertulis tidak tertimpa.
+   */
+  function refresh(): void {
+    if (deferred !== null && meta.get('step') === deferred) apply()
+  }
+
+  /**
+   * Hanya perubahan langkah atau layout dari teman yang diterapkan. Perubahan meta lain (countdown,
+   * cermin, desain) atau tulisan kita sendiri tidak boleh membaca ulang langkah, karena langkah
+   * lokal yang baru diubah mungkin belum tertulis ke meta dan akan tertimpa nilai lama.
+   */
+  function onMeta(event: Y.YMapEvent<unknown>): void {
+    if (event.transaction.origin === NAV_ORIGIN) return
+    if (!event.keysChanged.has('step') && !event.keysChanged.has('layout')) return
+    apply()
+  }
+
+  meta.observe(onMeta)
+  onScopeDispose(() => meta.unobserve(onMeta))
   apply()
 
   watch(step, (next) => {
@@ -62,4 +89,6 @@ export function useSharedNav(options: SharedNavOptions): void {
     const value = next ?? ''
     if (meta.get('layout') !== value) write('layout', value)
   })
+
+  return { refresh }
 }

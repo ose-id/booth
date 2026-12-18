@@ -28,13 +28,33 @@ describe('countdown bersama', () => {
     expect(sync.remote.value?.id).toBe('a')
   })
 
-  it('penanda basi (lebih dari 10 detik) diabaikan', () => {
+  it('jam teman yang berbeda jauh tetap memicu countdown', () => {
     const { doc, meta, sync } = setup()
     doc.transact(
-      () => meta.set('countdown', { id: 'old', at: Date.now() - 20_000, by: 'guest' }),
+      () => meta.set('countdown', { id: 'skew', at: Date.now() + 60_000, by: 'guest' }),
       'remote',
     )
-    expect(sync.remote.value).toBeNull()
+    expect(sync.remote.value?.id).toBe('skew')
+  })
+
+  it('penanda dihapus setelah countdown selesai, jadi teman yang baru masuk tidak ikut', () => {
+    const { doc, meta, sync } = setup()
+    sync.start('host')
+    sync.finish()
+    expect(meta.get('countdown')).toBeUndefined()
+
+    const late = new Y.Doc()
+    const lateSync = useSharedCountdown(late, late.getMap<unknown>('meta'))
+    Y.applyUpdate(late, Y.encodeStateAsUpdate(doc), 'remote')
+    expect(lateSync.remote.value).toBeNull()
+  })
+
+  it('penanda baru dari teman tidak ikut terhapus saat countdown kita selesai', () => {
+    const { doc, meta, sync } = setup()
+    sync.start('host')
+    doc.transact(() => meta.set('countdown', { id: 'next', at: Date.now(), by: 'guest' }), 'remote')
+    sync.finish()
+    expect((meta.get('countdown') as { id: string }).id).toBe('next')
   })
 
   it('pencatatan tekan pertama: start menyimpan waktu dan pending mengembalikannya', () => {
