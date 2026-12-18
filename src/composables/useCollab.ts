@@ -18,6 +18,10 @@ export interface CollabOptions {
   kode: string
   kunci: string
   role: 'host' | 'guest'
+  /** Foto yang diterima dari teman, dengan indeks slot. */
+  onPhoto: (index: number, blob: Blob) => void
+  /** Channel foto siap. Pemanggil mengirim ulang foto yang sudah ada lewat sendPhoto. */
+  onFileReady: () => void
 }
 
 /**
@@ -27,9 +31,17 @@ export interface CollabOptions {
 export function useCollab(options: CollabOptions) {
   const status = shallowRef<CollabStatus>('connecting')
   const error = shallowRef<AppError | null>(null)
+  const remoteStream = shallowRef<MediaStream | null>(null)
+  let localStream: MediaStream | null = null
   let signal: SignalLink | null = null
   let peer: PeerLink | null = null
   let stopped = false
+
+  /** Kamera dan mikrofon kita. Dipanggil tiap kali stream kamera berganti. */
+  function setLocalStream(stream: MediaStream | null): void {
+    localStream = stream
+    peer?.setLocalStream(stream)
+  }
 
   const baseUrl = collabBaseUrl()
   if (!baseUrl) {
@@ -55,6 +67,10 @@ export function useCollab(options: CollabOptions) {
       key,
       role: options.role,
       iceServers: [STUN_SERVER],
+      localStream,
+      onRemoteStream: (stream) => (remoteStream.value = stream),
+      onPhoto: options.onPhoto,
+      onFileOpen: options.onFileReady,
       send: (message) => sendSignal(message),
       onStatus: (next: LinkStatus) => (status.value = next),
     })
@@ -99,11 +115,17 @@ export function useCollab(options: CollabOptions) {
     signal?.close()
     peer = null
     signal = null
+    remoteStream.value = null
   }
 
   onScopeDispose(stop)
 
-  return { status, error, stop }
+  /** Mengirim foto ke teman. Diabaikan kalau belum tersambung. */
+  function sendPhoto(index: number, blob: Blob): void {
+    peer?.sendPhoto(index, blob)
+  }
+
+  return { status, error, remoteStream, setLocalStream, sendPhoto, stop }
 }
 
 /** Mengubah balasan TURN dari Worker menjadi daftar RTCIceServer. Balasan rusak menghasilkan daftar kosong. */
