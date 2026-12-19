@@ -40,7 +40,7 @@ Workflow deploy mengambil base path dari GitHub Pages. Domain `booth.ose.web.id`
 
 | Alamat | Halaman |
 |---|---|
-| `/#/` | Landing page |
+| `/` | Landing page |
 | `/#/r/<kode>/<kunci>` | Ruangan. Semua langkah photobooth berlangsung di sini |
 
 `<kode>` dipakai server untuk menemukan ruangan. `<kunci>` adalah kunci rahasia yang tidak pernah dikirim ke server (lihat bagian 12.1).

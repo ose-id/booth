@@ -21,4 +21,12 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
+router.afterEach((to, _from, failure) => {
+  const { history, location } = window
+  if (!failure && to.fullPath === '/' && location.hash === '#/') {
+    // Pertahankan state router agar tombol Kembali dan Maju tetap berfungsi.
+    history.replaceState(history.state, '', location.pathname + location.search)
+  }
+})
+
 export default router
