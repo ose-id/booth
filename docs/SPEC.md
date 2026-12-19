@@ -14,7 +14,7 @@ User membuka landing page, menekan "Mulai Sekarang", lalu masuk ke ruangan denga
 - Tidak ada database dan tidak ada akun.
 - Foto, video, suara, dan desain dikirim **langsung antar dua perangkat** dengan **enkripsi end-to-end**. Tidak ada yang disimpan di server.
 - Ada satu **server kecil (Cloudflare Worker)** yang hanya bertugas mempertemukan dua browser dan tidak bisa membaca isi sesi. Detailnya di bagian 12.
-- Alamat: `https://ose-id.github.io/booth/`
+- Alamat: `https://booth.ose.web.id/`
 
 ## 2. Teknologi dan hosting
 
@@ -34,14 +34,14 @@ User membuka landing page, menekan "Mulai Sekarang", lalu masuk ke ruangan denga
 | Font | 6 font disimpan di dalam aplikasi (Fontsource), tanpa request ke Google Fonts |
 | Hosting frontend | GitHub Pages, repo `booth` di organisasi OSE, deploy otomatis lewat GitHub Actions setiap push ke `main` |
 
-`vite.config.ts` memakai `base: '/booth/'`.
+Workflow deploy mengambil base path dari GitHub Pages. Domain `booth.ose.web.id` memakai `/`. Build lokal memakai `/booth/` secara default.
 
 ## 3. Halaman dan alur
 
 | Alamat | Halaman |
 |---|---|
-| `/booth/#/` | Landing page |
-| `/booth/#/r/<kode>/<kunci>` | Ruangan. Semua langkah photobooth berlangsung di sini |
+| `/#/` | Landing page |
+| `/#/r/<kode>/<kunci>` | Ruangan. Semua langkah photobooth berlangsung di sini |
 
 `<kode>` dipakai server untuk menemukan ruangan. `<kunci>` adalah kunci rahasia yang tidak pernah dikirim ke server (lihat bagian 12.1).
 
@@ -332,7 +332,7 @@ Alasan memilih lavender:
 Tujuannya: **hanya dua orang yang memegang link** yang bisa melihat isi sesi. Cloudflare (Worker dan TURN) maupun GitHub tidak bisa.
 
 Caranya:
-1. Link undangan berisi dua bagian: kode ruangan dan **kunci rahasia**, misalnya `https://ose-id.github.io/booth/#/r/<kode>/<kunci>`.
+1. Link undangan berisi dua bagian: kode ruangan dan **kunci rahasia**, misalnya `https://booth.ose.web.id/#/r/<kode>/<kunci>`.
 2. Semua yang berada setelah tanda `#` **tidak pernah dikirim browser ke server mana pun**. Jadi kunci rahasia hanya ada di perangkat pembuat sesi, perangkat teman, dan di chat tempat link dibagikan.
 3. Pesan penyambungan antar browser **dienkripsi dengan kunci rahasia itu** sebelum lewat server perantara. Server hanya meneruskan data acak yang tidak bisa dibaca maupun diubah. Pesan yang sudah diubah akan ditolak oleh browser.
 4. Foto, video, suara, dan desain dienkripsi oleh WebRTC dengan kunci yang dibuat oleh kedua browser sendiri. Sidik kunci WebRTC ini ikut dikirim di pesan penyambungan yang terenkripsi tadi. Akibatnya, server tidak bisa diam-diam menyusup di tengah.
@@ -469,7 +469,7 @@ Poin-poin berikut muncul dari aturan sesi, keamanan, dan penanganan error, dan s
 - Meneruskan pesan penyambungan yang sudah terenkripsi di antara dua orang, tanpa bisa membacanya. Koneksi ketiga ditolak dengan status "sesi penuh".
 - Menyimpan status sesi di storage Durable Object: aktif atau berakhir, hash penanda pembuat sesi, dan batas waktu tunggu 10 menit saat pembuat terputus (memakai alarm Durable Object). Semua dihapus saat sesi berakhir.
 - Membuat kredensial TURN sementara (berlaku 1 jam) lewat API Cloudflare Realtime, hanya untuk koneksi yang sudah berada di dalam ruangan.
-- Hanya menerima koneksi dari origin `https://ose-id.github.io` dan `https://ose.github.io`, ditambah `http://localhost:5173` dan `http://localhost:4173` untuk development. Daftarnya diatur di `ALLOWED_ORIGINS` pada `worker/wrangler.toml`.
+- Hanya menerima koneksi dari origin `https://booth.ose.web.id`, `https://ose-id.github.io`, dan `https://ose.github.io`, ditambah `http://localhost:5173` dan `http://localhost:4173` untuk development. Daftarnya diatur di `ALLOWED_ORIGINS` pada `worker/wrangler.toml`.
 - Satu pesan dibatasi 16 KB. Koneksi baru dibatasi 30 per menit per alamat IP. Hitungannya per isolate Worker, jadi batas ini tidak mutlak.
 - Biaya: Durable Objects di paket Free punya kuota 100.000 request per hari. TURN gratis untuk 1.000 GB pertama tiap bulan, setelah itu $0,05 per GB, dan hanya terpakai untuk sesi yang gagal tersambung langsung. Angka ini dicek ulang saat menyiapkan akun.
 

@@ -34,7 +34,7 @@ Diatur di file `.env`:
 
 | Nama | Isi |
 |---|---|
-| `VITE_SITE_URL` | Alamat publik aplikasi, dipakai untuk pratinjau link |
+| `VITE_SITE_URL` | Alamat publik aplikasi dengan `/` di akhir, dipakai untuk pratinjau link. Deploy GitHub Pages mengisinya otomatis |
 | `VITE_SIGNAL_URL` | Alamat server perantara (Cloudflare Worker). Kosong berarti fitur undang teman dinonaktifkan |
 
 ## Gambar pratinjau link
@@ -48,3 +48,5 @@ Diatur di file `.env`:
 ## Deploy
 
 Setiap push ke branch `main` otomatis di-build dan di-deploy ke GitHub Pages lewat `.github/workflows/deploy.yml`. Di pengaturan repo, pilih Settings, Pages, Source: GitHub Actions.
+
+Situs publik ada di [booth.ose.web.id](https://booth.ose.web.id/). Workflow mengambil URL dan base path dari pengaturan GitHub Pages. Jika domain frontend berubah, sesuaikan `ALLOWED_ORIGINS` di `worker/wrangler.toml` dan deploy ulang Worker agar undangan berfungsi.

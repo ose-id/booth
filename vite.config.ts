@@ -48,7 +48,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
 
   return {
-    base: '/booth/',
+    base: process.env.PAGES_BASE_PATH ?? '/booth/',
     plugins: [vue(), vueDevTools(), tailwindcss(), contentSecurityPolicy(env.VITE_SIGNAL_URL ?? '')],
     resolve: {
       alias: {

@@ -6,7 +6,7 @@ compatibility_date = "2026-01-01"
 
 [vars]
 # Origin yang boleh membuka koneksi. localhost hanya untuk development.
-ALLOWED_ORIGINS = "https://ose-id.github.io,https://ose.github.io,http://localhost:5173,http://localhost:4173"
+ALLOWED_ORIGINS = "https://booth.ose.web.id,https://ose-id.github.io,https://ose.github.io,http://localhost:5173,http://localhost:4173"
 
 [[durable_objects.bindings]]
 name = "ROOMS"

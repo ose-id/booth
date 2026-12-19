@@ -29,12 +29,15 @@ jobs:
 
       - run: npm run test:unit -- --run
 
+      - uses: actions/configure-pages@v6
+        id: pages
+
       - run: npm run build
         env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          VITE_SITE_URL: https://${{ steps.pages.outputs.host }}${{ steps.pages.outputs.base_path }}/
           # Atur di Settings, Secrets and variables, Actions, Variables.
           VITE_SIGNAL_URL: ${{ vars.VITE_SIGNAL_URL }}
-
-      - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
